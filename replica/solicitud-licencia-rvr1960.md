@@ -88,10 +88,16 @@ Bible-reading application I am developing for a local church community.
 - Name: «Biblia» (working title; a variant «Biblia Clásica» for older Macs)
 - Platform: native macOS desktop application (macOS 10.13 and later).
 - Description: a reading and study app with chapter reading, side-by-side comparison of several translations
-  (Spanish, Chinese, English), keyword search, and a Strong's Greek/Hebrew lexicon linked to the KJV. It works
-  **entirely offline**: no user accounts, no network access, no telemetry, no advertising. The other texts it
-  includes are already in the public domain (Reina-Valera 1909, Chinese Union Version, KJV with Strong's
-  numbers, ASV, Berean Standard Bible, World English Bible, and the Biblia Libre).
+  (Spanish, Chinese, English), keyword search, and a Strong's Greek/Hebrew lexicon linked to the KJV. The
+  reading core works **offline**, with no user accounts and no telemetry. The other texts it includes are
+  already in the public domain (Reina-Valera 1909, Chinese Union Version, KJV with Strong's numbers, ASV,
+  Berean Standard Bible, World English Bible, and the Biblia Libre).
+- Optional study assistant: the app has an **optional** feature, **turned off by default**, that lets a user
+  connect their own Anthropic (Claude) API key to ask study questions and generate reading plans. It is the
+  only part that uses the network, and only when the user chooses to use it. **The RVR1960 text is never sent
+  to it in bulk**; at most a user's own short question or a single chapter reference is transmitted, at the
+  user's initiative. The bundled Scripture database is never uploaded. We can disable this feature for the
+  RVR1960 entirely if you prefer.
 
 **Requested use**
 - Portion: the complete Old and New Testaments (100 %), including section headings and paragraph/poetry
