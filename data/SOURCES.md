@@ -68,6 +68,16 @@ Names and abbreviations are factual data (English, Spanish, Chinese); the Chines
 * **Required attribution** (shown in the About window): "Cross references: OpenBible.info, licensed under Creative Commons Attribution (CC BY 4.0), https://www.openbible.info/labs/cross-references/ . Derived mainly from the Treasury of Scripture Knowledge (public domain)." The scripture quotations on the OpenBible page itself (ESV) are not part of the data file and are not used.
 * Processing: OSIS-like book codes mapped to 1-66; 1,231 rows with negative votes dropped (343,568 kept); target ranges kept (`to_verse_start`..`to_verse_end`); the 655 ranges that cross a chapter boundary are clamped to the last verse of their first chapter (the schema has a single `to_chapter`, last verse taken from the KJV table). Versification follows the source (KJV/ESV style), like the KJV table; other translations with different numbering simply may not have a matching verse.
 
+## Reina-Valera 1960 (RVR1960) — NO incluida (requiere licencia)
+
+* **No es de dominio público.** No está en `bible.sqlite` ni debe empaquetarse hasta tener **permiso escrito**.
+* Derechos gestionados por **American Bible Society** (marca de Sociedades Bíblicas Unidas). El uso libre
+  (500 versículos, < 50 % de un libro, < 25 % de la obra) **no** cubre una app con el texto completo; ABS
+  exige permiso escrito para cualquier uso electrónico. Verificado 2026-12-22.
+* Gestión de la solicitud, carta lista para enviar y avisos obligatorios:
+  [`replica/solicitud-licencia-rvr1960.md`](../replica/solicitud-licencia-rvr1960.md).
+* Al recibir respuesta de ABS, anotar aquí los términos concedidos (formato, tasas, protección exigida, avisos).
+
 ## Tipografía (Literata)
 
 * Fuente: **Literata** (TTF estáticos `Literata-Regular`, `-Medium`, `-SemiBold`, `-Italic`) de https://github.com/googlefonts/literata (`fonts/ttf/`), copiados a `App/Resources/Fonts/` junto con `OFL.txt`.
