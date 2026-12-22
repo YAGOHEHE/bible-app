@@ -51,6 +51,26 @@ public final class UserStore {
                   PRIMARY KEY(book, chapter, verse));
                 """)
         }
+        m.registerMigration("v3-plans") { db in
+            try db.execute(sql: """
+                CREATE TABLE reading_plans(
+                  id INTEGER PRIMARY KEY AUTOINCREMENT,
+                  title TEXT NOT NULL,
+                  subtitle TEXT NOT NULL DEFAULT '',
+                  source TEXT NOT NULL DEFAULT 'claude',   -- claude | builtin | manual
+                  created_at REAL NOT NULL,
+                  started_at REAL,                         -- fecha en que se empezó (día 1), o NULL
+                  archived INTEGER NOT NULL DEFAULT 0);
+                CREATE TABLE reading_plan_days(
+                  plan_id INTEGER NOT NULL REFERENCES reading_plans(id) ON DELETE CASCADE,
+                  day INTEGER NOT NULL,                    -- 1-based
+                  reference TEXT NOT NULL,                 -- etiqueta legible, p. ej. «Mateo 5–7»
+                  note TEXT NOT NULL DEFAULT '',
+                  done_at REAL,                            -- NULL si no completado
+                  PRIMARY KEY(plan_id, day));
+                CREATE INDEX reading_plan_days_plan ON reading_plan_days(plan_id);
+                """)
+        }
         return m
     }
 
