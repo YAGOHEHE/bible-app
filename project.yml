@@ -1,0 +1,33 @@
+name: BibliaWidgets
+options:
+  bundleIdPrefix: org.biblia
+  createIntermediateGroups: true
+  deploymentTarget:
+    macOS: "14.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    # Se construye sin firmar; make_app_widgets.sh firma el .appex y la app con la identidad de desarrollo
+    # y el App Group, evitando así la necesidad de un perfil de aprovisionamiento.
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGN_IDENTITY: ""
+targets:
+  BibliaWidgets:
+    type: app-extension
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: App/Sources/BibliaWidgets
+        excludes:
+          - "Info.plist"
+          - "BibliaWidgets.entitlements"
+      - path: App/Sources/BibliaCore/Widget/WidgetSharedState.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.biblia.lector.widgets
+        PRODUCT_NAME: BibliaWidgets
+        INFOPLIST_FILE: App/Sources/BibliaWidgets/Info.plist
+        SKIP_INSTALL: "YES"
+        ENABLE_USER_SCRIPT_SANDBOXING: "NO"

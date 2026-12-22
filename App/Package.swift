@@ -52,7 +52,7 @@ let package = Package(
             name: "BibliaCore",
             dependencies: [.product(name: "GRDB", package: "GRDB.swift"), "BundledSQLite"],
             path: ".",
-            exclude: ["Tests", "Package.swift", "Package.resolved", "Sources/BibliaApp", "Sources/BibliaClassic", "Sources/ClassicKit", "Sources/CSQLite", "Icon"],
+            exclude: ["Tests", "Package.swift", "Package.resolved", "Sources/BibliaApp", "Sources/BibliaClassic", "Sources/ClassicKit", "Sources/CSQLite", "Sources/BibliaWidgets", "Icon"],
             sources: ["Sources/BibliaCore"],
             resources: [.copy("Resources")]
         ),
