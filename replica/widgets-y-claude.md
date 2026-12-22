@@ -1,0 +1,63 @@
+# Widgets y funciones de Claude
+
+Dos añadidos a la app moderna (**solo macOS 14+**; la Clásica no los lleva).
+
+## 1. Portafolio de widgets (WidgetKit)
+
+Extensión `BibliaWidgets.appex` incrustada en `Biblia.app/Contents/PlugIns/`. Seis widgets, estilo «Códice»:
+
+| Widget | Tamaños | Qué muestra | Toque abre |
+|---|---|---|---|
+| Versículo del día | S · M · L | Versículo que rota a diario (95 curados, texto BLM/dominio público) | `biblia://goto?ref=…` |
+| Continuar leyendo | S · M | Última posición de lectura + vista previa | ese capítulo |
+| Racha de lectura | S · M | Días seguidos y actividad de la semana | historial |
+| Calendario de rachas | M · L | Mes completo con los días leídos | historial |
+| Progreso del plan | S · M | Avance del plan activo (anillo %, día y lectura de hoy) | planes |
+| Accesos de Biblia | S · M | Reanudar · Buscar · Ir a… · Versículo del día | cada acción |
+
+### Arquitectura
+- **Datos app↔widget por App Group** `group.org.biblia.lector`. La app escribe un JSON compacto
+  (`WidgetSharedState`) en el contenedor del grupo; el widget solo lee ese fichero, así que **no necesita** ni
+  `user.sqlite` ni la base bíblica de 229 MB. El escritor es `BibliaCore/Widget/WidgetSync.swift` (Foundation
+  puro, sin WidgetKit, para no romper la app Clásica de 10.13). `AppState.syncWidgets()` lo llama al navegar y
+  tras cambios de plan, y recarga las *timelines*.
+- **Versículo del día**: `verses-of-day.json` (generado con `scripts/make_verses_of_day.py` desde `bible.sqlite`)
+  va incrustado en la extensión; se elige por día del año (determinista, sin red).
+- **Deep links** `biblia://`: esquema `CFBundleURLTypes` en el Info.plist de la app; `onOpenURL` en
+  `BibliaApp.swift` (`goto?ref=`, `search`, `history`, `plans`).
+- **Firma**: la extensión y la app se firman con una identidad **Apple Development** (equipo real) y el
+  *entitlement* del App Group. Por eso los widgets usan `scripts/make_app_widgets.sh` (necesita Xcode), no
+  `scripts/make_app.sh` (firma ad-hoc, solo Command Line Tools, sin widgets).
+
+### Construir e instalar con widgets
+```
+scripts/make_app_widgets.sh        # compila app + extensión, firma con tu identidad, instala en /Applications
+# (opcional) SIGN_ID="Apple Development: tu@correo (TEAMID)" scripts/make_app_widgets.sh
+```
+Abre la app una vez para que el sistema registre la extensión; luego añade los widgets desde el Centro de
+Notificaciones o el escritorio. Previsualización sin instalar: `tools/widget_snapshots/main.swift` renderiza las
+vistas reales a PNG con `ImageRenderer`.
+
+## 2. Asistente y planes con Claude (opcional)
+
+Módulo **opcional, apagado por defecto**. El núcleo lector sigue sin conexión; nada sale del equipo hasta que el
+usuario escribe en el chat o genera un plan.
+
+- **Credencial**: cada usuario pega **su propia** clave API de Anthropic en Ajustes → Claude. Se guarda cifrada en
+  el **Llavero** (`Keychain.swift`), nunca en disco en claro. Modelo por defecto `claude-sonnet-5-6` (configurable:
+  Sonnet / Haiku / Opus).
+- **Cliente**: `Claude/ClaudeClient.swift` habla HTTP directo con la API de Mensajes de Anthropic
+  (`POST /v1/messages`) por `URLSession` — no hay SDK de Swift oficial. Chat en *streaming* (SSE); generación de
+  planes sin *streaming* (se necesita el JSON completo).
+- **Chatbot** (`Claude/ChatView.swift` + `ChatModel.swift`): asistente de estudio bíblico. Incluye como contexto el
+  pasaje abierto, así que «explícame este capítulo» funciona. Ventana propia (menú **Claude → Asistente**, ⌘J).
+- **Creador de planes** (`Claude/PlanGenerator.swift` + `PlansView.swift`): el usuario describe lo que quiere
+  («Los Evangelios en 30 días», «un plan sobre la esperanza, 2 semanas») y Claude devuelve un plan estructurado
+  (JSON: título, subtítulo, días con referencia y nota) que se guarda en `user.sqlite` (tablas `reading_plans` /
+  `reading_plan_days`, migración `v3-plans`). Se marcan días como leídos, se abre la lectura de cada día, y el
+  progreso alimenta el widget «Progreso del plan». Ventana propia (menú **Claude → Planes**, ⌘⇧P).
+
+### Privacidad
+- El texto bíblico empaquetado **no se sube**. A Anthropic solo va lo que el usuario escribe (su pregunta o la
+  descripción del plan) y, como contexto, la referencia del capítulo abierto. Ver la nota en la carta de licencia
+  de la RVR1960 ([`solicitud-licencia-rvr1960.md`](solicitud-licencia-rvr1960.md)).

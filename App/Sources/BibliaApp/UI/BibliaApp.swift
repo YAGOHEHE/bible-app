@@ -6,6 +6,7 @@ struct BibliaApp: App {
     @State private var settings: AppSettings
     @State private var state: AppState
     @State private var search: SearchModel
+    @State private var claude: ClaudeSettings
 
     init() {
         LegacyMigration.runAtLaunch()
@@ -15,6 +16,7 @@ struct BibliaApp: App {
         let st = AppState(settings: s)
         _state = State(initialValue: st)
         _search = State(initialValue: SearchModel(state: st))
+        _claude = State(initialValue: ClaudeSettings())
     }
 
     var body: some Scene {
@@ -23,30 +25,76 @@ struct BibliaApp: App {
                 .environment(state)
                 .environment(search)
                 .environment(settings)
+                .environment(claude)
                 .themedRoot(settings)
                 .task {
                     state.bootstrap()
                     applyLaunchArguments()
                 }
+                .onOpenURL { handleWidgetURL($0) }
         }
         .defaultSize(width: 1280, height: 820)
-        .commands { ReaderCommands(state: state, settings: settings, search: search) }
+        .commands {
+            ReaderCommands(state: state, settings: settings, search: search)
+            ClaudeCommands(claude: claude)
+        }
 
         Window("Acerca de Biblia", id: "about") {
             AboutView().environment(state)
         }
         .windowResizability(.contentSize)
 
+        Window("Asistente de estudio", id: "chat") {
+            ChatView()
+                .environment(state)
+                .environment(claude)
+                .themedRoot(settings)
+        }
+        .defaultSize(width: 480, height: 620)
+
+        Window("Planes de lectura", id: "plans") {
+            PlansView()
+                .environment(state)
+                .environment(claude)
+                .themedRoot(settings)
+        }
+        .defaultSize(width: 720, height: 560)
+
         Settings {
             SettingsView()
                 .environment(state)
                 .environment(settings)
+                .environment(claude)
                 .themedRoot(settings)
         }
     }
 }
 
 extension BibliaApp {
+    /// Enlaces desde los widgets (`biblia://…`):
+    ///   `biblia://goto?ref=Juan%203%3A16` → ir a la referencia · `biblia://search` → abrir búsqueda ·
+    ///   `biblia://history` → abrir historial.
+    @MainActor private func handleWidgetURL(_ url: URL) {
+        guard url.scheme == "biblia" else { return }
+        let comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        switch url.host {
+        case "goto":
+            if let ref = comps?.queryItems?.first(where: { $0.name == "ref" })?.value, !ref.isEmpty {
+                if state.load == .ready { state.goTo(ref) }
+                else { UserDefaults.standard.set(ref, forKey: "startGoto") }   // aún arrancando: lo aplica applyLaunchArguments
+            } else {
+                state.showGoto = true    // «Ir a referencia…» sin destino: abre la barra
+            }
+        case "search":
+            search.activate()
+        case "history":
+            state.showHistory = true
+        default:
+            break
+        }
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
     /// Argumentos de arranque (`open -a Biblia --args -startSearch 永生 -startGoto 约3:16`):
     /// NSUserDefaults los lee del dominio de argumentos. Útil para capturas y pruebas manuales.
     @MainActor private func applyLaunchArguments() {
@@ -107,6 +155,20 @@ extension BibliaApp {
                 state.actionBarVerse = a
                 state.actionBarVisible = true
             }
+        }
+    }
+}
+
+struct ClaudeCommands: Commands {
+    let claude: ClaudeSettings
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandMenu("Claude") {
+            Button("Asistente de estudio…") { openWindow(id: "chat") }
+                .keyboardShortcut("j", modifiers: .command)
+            Button("Planes de lectura…") { openWindow(id: "plans") }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
         }
     }
 }

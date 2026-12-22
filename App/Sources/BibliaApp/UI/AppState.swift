@@ -2,6 +2,7 @@ import BibliaCore
 import Foundation
 import Observation
 import AppKit
+import WidgetKit
 
 struct ScrollRequest: Equatable {
     var token: Int
@@ -426,7 +427,32 @@ final class AppState {
     private func touchRecent() {
         recentBooks = ResumeState.pushRecent(book, into: recentBooks)
         ResumeState.saveRecents(recentBooks, to: defaults)
+        syncWidgets()
     }
+
+    // MARK: widgets (App Group)
+
+    /// Nombres de libro en español, en caché (para la etiqueta «Juan 3» del widget, sea cual sea la versión activa).
+    @ObservationIgnored private var spanishBookNames: [Int: String] = [:]
+
+    /// Escribe el estado compartido del App Group y recarga las *timelines* de los widgets.
+    /// Barato (una lectura de historial + una de la BD), seguro si algo falta.
+    private func syncWidgets() {
+        guard load == .ready else { return }
+        if spanishBookNames.isEmpty, let names = try? transRepo?.bookNames(language: "es") {
+            spanishBookNames = Dictionary(uniqueKeysWithValues: names.map { ($0.book, $0.name) })
+        }
+        let label = "\(spanishBookNames[book] ?? "Libro \(book)") \(chapter)"
+        let snippet = (try? verseRepo?.chapter(translationId: translationId, book: book, chapter: chapter))?
+            .first?.text ?? ""
+        let plan = try? user?.activePlanWidgetProgress()
+        let changed = WidgetSync.update(user: user, translationId: translationId, book: book, chapter: chapter,
+                                        referenceLabel: label, snippet: snippet, plan: plan)
+        if changed != nil { WidgetCenter.shared.reloadAllTimelines() }
+    }
+
+    /// Llamar tras cambios en los planes de lectura para refrescar el widget de progreso.
+    func refreshWidgets() { syncWidgets() }
 
     private func record(kind: String, verse: Int? = nil) {
         try? user?.addHistory(translationId: translationId,
