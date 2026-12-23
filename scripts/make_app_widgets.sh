@@ -40,6 +40,9 @@ cp "$ROOT/App/Icon/Biblia.icns" "$APP/Contents/Resources/Biblia.icns"
 cp -R "$BIN_DIR/BibliaApp_BibliaCore.bundle" "$APP/Contents/Resources/"
 [ -d "$BIN_DIR/GRDB_GRDB.bundle" ] && cp -R "$BIN_DIR/GRDB_GRDB.bundle" "$APP/Contents/Resources/"
 
+# BibliaClaudeCode: deja conectar con el Claude Code del propio autor. Solo en esta compilación personal;
+# make_app.sh (la que se distribuye) no la lleva, porque los términos de Anthropic no permiten que una app
+# distribuida use los planes de Claude de sus usuarios sin aprobación.
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -59,6 +62,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>BibliaAppGroup</key><string>$GROUP</string>
+  <key>BibliaClaudeCode</key><true/>
   <key>CFBundleURLTypes</key>
   <array>
     <dict>

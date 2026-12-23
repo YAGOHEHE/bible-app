@@ -74,20 +74,18 @@ struct SettingsView: View {
                         .labelsHidden().fixedSize()
                         .disabled(!claude.enabled)
                     }
-                    line
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 8) {
-                            Text("Clave API de Anthropic")
-                            Spacer(minLength: 8)
-                            apiKey
+                    if claude.offersClaudeCode {
+                        line
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Conexión")
+                            SegmentedChoice(options: ClaudeConnection.allCases.map { (value: $0, label: $0.label) },
+                                            selection: $claude.connection)
+                                .accessibilityLabel("Conexión")
                         }
-                        caption("La clave se guarda cifrada en el Llavero de tu Mac, nunca en disco en claro. Consíguela en console.anthropic.com. Cada persona usa y paga su propia clave.")
-                        if claude.enabled && !claude.hasKey {
-                            Label("Añade una clave para usar el chat y los planes.", systemImage: "exclamationmark.triangle")
-                                .font(theme.uiFont(size: 11.5, weight: .medium)).foregroundStyle(theme.palette.danger)
-                        }
+                        .padding(.horizontal, 12).padding(.vertical, 10)
                     }
-                    .padding(.horizontal, 12).padding(.vertical, 10)
+                    line
+                    if claude.connection == .claudeCode { claudeCode } else { apiKeyBlock }
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
@@ -102,6 +100,60 @@ struct SettingsView: View {
         // Altura fija: cabe en una pantalla de 13 pulgadas y el resto se recorre con desplazamiento.
         .frame(width: 520, height: 700)
         .background(theme.palette.surface)
+        .onAppear { claude.refreshClaudeCode() }
+    }
+
+    private var apiKeyBlock: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text("Clave API de Anthropic")
+                Spacer(minLength: 8)
+                apiKey
+            }
+            caption("La clave se guarda cifrada en el Llavero de tu Mac, nunca en disco en claro. Consíguela en console.anthropic.com. Cada persona usa y paga su propia clave.")
+            if claude.enabled && !claude.hasKey {
+                warning("Añade una clave para usar el chat y los planes.")
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+    }
+
+    private var claudeCode: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if claude.enabled { claudeCodeStatus }
+            caption("Usa el Claude Code instalado en este Mac con tu sesión. El consumo cuenta en tu plan de Claude, no en una clave API. Claude no ve tus archivos y la conversación no se guarda en el Mac.")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12).padding(.vertical, 10)
+    }
+
+    @ViewBuilder private var claudeCodeStatus: some View {
+        switch claude.claudeCodeStatus {
+        case .unknown:
+            Text(claude.checkingClaudeCode ? "Comprobando…" : "No se ha podido comprobar la sesión. Puedes probar igualmente.")
+                .foregroundStyle(theme.palette.textSecondary)
+        case .signedIn(let plan):
+            Label(plan.map { "Sesión iniciada, plan \($0.capitalized)" } ?? "Sesión iniciada",
+                  systemImage: "checkmark.circle")
+        case .missing:
+            problemNotice(.cliMissing)
+        case .signedOut:
+            problemNotice(.signedOut)
+            ClaudeSignInCommand()
+        }
+    }
+
+    @ViewBuilder private func problemNotice(_ problem: ClaudeProblem) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            warning(problem.title)
+            Text(problem.message).font(theme.uiFont(size: 12)).foregroundStyle(theme.palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func warning(_ text: String) -> some View {
+        Label(text, systemImage: "exclamationmark.triangle")
+            .font(theme.uiFont(size: 11.5, weight: .medium)).foregroundStyle(theme.palette.danger)
     }
 
     private var versions: some View {

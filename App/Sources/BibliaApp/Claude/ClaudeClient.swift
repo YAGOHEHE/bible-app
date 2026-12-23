@@ -28,6 +28,11 @@ enum ClaudeError: LocalizedError {
     case network(String)
     case decoding(String)
     case refused(String)
+    // Claude Code
+    case cliMissing
+    case signedOut
+    case planLimit(String)
+    case claudeCode(String)
 
     var errorDescription: String? {
         switch self {
@@ -36,12 +41,16 @@ enum ClaudeError: LocalizedError {
         case .network(let m): return "Error de red: \(m)"
         case .decoding(let m): return "Respuesta inesperada de la API: \(m)"
         case .refused(let m): return "La solicitud fue rechazada: \(m)"
+        case .cliMissing: return "No se encuentra Claude Code en este Mac. Instálalo o usa una clave API en Ajustes → Claude."
+        case .signedOut: return "Claude Code no tiene la sesión iniciada. Abre Terminal y ejecuta: claude auth login"
+        case .planLimit(let m): return "Has llegado al límite de tu plan de Claude. \(m)"
+        case .claudeCode(let m): return "Claude Code no pudo responder: \(m)"
         }
     }
 }
 
 /// Cliente mínimo de la API de Mensajes de Anthropic sobre URLSession (no hay SDK de Swift oficial).
-struct ClaudeClient {
+struct ClaudeClient: ClaudeBackend {
     let apiKey: String
     let model: String
     var apiVersion = "2023-06-01"

@@ -5,24 +5,23 @@ import BibliaCore
 struct PlansPanel: View {
     @Environment(ClaudeSettings.self) private var claude
 
-    var body: some View { PlansContent(claudeReady: claude.isReady, claudeEnabled: claude.enabled) }
+    var body: some View { PlansContent(problem: claude.problem) }
 }
 
 /// Las tres vistas del apartado: plan activo, «Mis planes» y creación.
 struct PlansContent: View {
-    let claudeReady: Bool
-    let claudeEnabled: Bool
+    let problem: ClaudeProblem?
     @Environment(PlansModel.self) private var model
     @Environment(AppState.self) private var state
 
     var body: some View {
         Group {
             if model.screen == .create {
-                NewPlanView(claudeReady: claudeReady, claudeEnabled: claudeEnabled)
+                NewPlanView(problem: problem)
             } else if model.screen == .active, let plan = model.selectedPlan {
                 ActivePlanView(plan: plan)
             } else {
-                PlanListView(claudeReady: claudeReady, claudeEnabled: claudeEnabled)
+                PlanListView(problem: problem)
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
@@ -186,8 +185,7 @@ private struct ActivePlanView: View {
 // MARK: - «Mis planes»
 
 private struct PlanListView: View {
-    let claudeReady: Bool
-    let claudeEnabled: Bool
+    let problem: ClaudeProblem?
     @Environment(PlansModel.self) private var model
     @Environment(\.theme) private var theme
     @State private var deleting: ReadingPlan?
@@ -205,7 +203,7 @@ private struct PlanListView: View {
                     .font(theme.uiFont(size: 13, weight: .semibold))
                     .foregroundStyle(theme.palette.textPrimary)
                     .accessibilityAddTraits(.isHeader)
-                PlanCreator(claudeReady: claudeReady, claudeEnabled: claudeEnabled)
+                PlanCreator(problem: problem)
             }
             .padding(12)
         }
@@ -277,8 +275,7 @@ private struct PlanListView: View {
 // MARK: - creación
 
 private struct NewPlanView: View {
-    let claudeReady: Bool
-    let claudeEnabled: Bool
+    let problem: ClaudeProblem?
     @Environment(PlansModel.self) private var model
     @Environment(\.theme) private var theme
 
@@ -297,7 +294,7 @@ private struct NewPlanView: View {
                         .foregroundStyle(theme.palette.textPrimary)
                         .accessibilityAddTraits(.isHeader)
                 }
-                PlanCreator(claudeReady: claudeReady, claudeEnabled: claudeEnabled)
+                PlanCreator(problem: problem)
                 if model.generating { PlanSkeleton().padding(.top, 7) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -308,8 +305,7 @@ private struct NewPlanView: View {
 
 /// Campo, botón, progreso y error. Sin Claude, el aviso con acceso a Ajustes.
 private struct PlanCreator: View {
-    let claudeReady: Bool
-    let claudeEnabled: Bool
+    let problem: ClaudeProblem?
     @Environment(PlansModel.self) private var model
     @Environment(\.theme) private var theme
     @FocusState private var focused: Bool
@@ -317,7 +313,16 @@ private struct PlanCreator: View {
     private static let example = "«Los Evangelios en 30 días» o «un plan sobre la esperanza, 2 semanas»"
 
     var body: some View {
-        if claudeReady {
+        if let problem {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(problem.planMessage)
+                    .font(theme.uiFont(size: 12)).foregroundStyle(theme.palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if problem == .signedOut { ClaudeSignInCommand() }
+                SettingsLink { Text("Abrir Ajustes") }.buttonStyle(.biblia(.primary))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
             VStack(alignment: .leading, spacing: 9) {
                 field
                 if model.generating {
@@ -343,16 +348,6 @@ private struct PlanCreator: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-        } else {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(claudeEnabled
-                     ? "Falta tu clave API de Anthropic. Añádela en Ajustes → Claude para crear planes."
-                     : "Claude está apagado. Actívalo en Ajustes para crear planes; los que ya tienes siguen funcionando.")
-                    .font(theme.uiFont(size: 12)).foregroundStyle(theme.palette.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                SettingsLink { Text("Abrir Ajustes") }.buttonStyle(.biblia(.primary))
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

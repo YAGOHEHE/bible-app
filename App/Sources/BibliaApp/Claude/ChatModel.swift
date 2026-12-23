@@ -16,6 +16,9 @@ final class ChatModel {
     /// Fragmentos de la respuesta conforme llegan. Cancelar a quien los consume corta también la petición.
     typealias Transport = (_ system: String, _ messages: [ClaudeMessage]) -> AsyncThrowingStream<String, Error>
 
+    /// Sirve para las dos conexiones (clave API y Claude Code).
+    static let notConfigured = "Claude no está configurado. Revisa Ajustes → Claude."
+
     var turns: [Turn] = []
     var input: String = ""
     private(set) var isSending: Bool = false
@@ -38,7 +41,7 @@ final class ChatModel {
         self.makeTransport = makeTransport
     }
 
-    nonisolated private static func transport(_ client: ClaudeClient) -> Transport {
+    nonisolated private static func transport(_ client: any ClaudeBackend) -> Transport {
         { system, messages in
             AsyncThrowingStream { continuation in
                 let task = Task {
@@ -91,7 +94,7 @@ final class ChatModel {
         let text = (question ?? input).trimmingCharacters(in: .whitespacesAndNewlines)
         guard isReady(), !text.isEmpty, !isSending else { return nil }
         guard let transport = makeTransport() else {
-            error = ClaudeError.noAPIKey.errorDescription; return nil
+            error = ChatModel.notConfigured; return nil
         }
         if question == nil { input = "" }
         turns.append(Turn(role: .user, text: text))
@@ -103,7 +106,7 @@ final class ChatModel {
     func retry() -> Task<Void, Never>? {
         guard isReady(), !isSending, let kept = ChatLogic.retryTurns(turns) else { return nil }
         guard let transport = makeTransport() else {
-            error = ClaudeError.noAPIKey.errorDescription; return nil
+            error = ChatModel.notConfigured; return nil
         }
         turns = kept
         return respond(using: transport)

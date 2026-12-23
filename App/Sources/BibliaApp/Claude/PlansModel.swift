@@ -135,7 +135,7 @@ final class PlansModel {
     func generate() async {
         let req = createRequest.trimmingCharacters(in: .whitespacesAndNewlines)
         guard isReady(), !req.isEmpty, !generating else { return }
-        guard let generator = makeGenerator() else { error = ClaudeError.noAPIKey.errorDescription; return }
+        guard let generator = makeGenerator() else { error = ChatModel.notConfigured; return }
         guard let store = state?.user else { error = "No se pueden guardar planes ahora mismo."; return }
         generating = true; error = nil
         screen = .create

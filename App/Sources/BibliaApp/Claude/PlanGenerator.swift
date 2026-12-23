@@ -32,7 +32,7 @@ enum PlanGenerator {
     }
 
     /// Lanza `ClaudeError` o un error de parseo.
-    static func generate(request: String, client: ClaudeClient) async throws -> GeneratedPlan {
+    static func generate(request: String, client: any ClaudeBackend) async throws -> GeneratedPlan {
         let text = try await client.complete(
             system: system(bookNamesHint: ""),
             messages: [ClaudeMessage(role: .user, content: request)],

@@ -8,35 +8,34 @@ struct AssistantPanel: View {
     @Environment(ClaudeSettings.self) private var claude
 
     var body: some View {
-        if claude.isReady {
-            AssistantConversation(inWindow: inWindow)
+        if let problem = claude.problem {
+            AssistantOffView(problem: problem)
         } else {
-            AssistantOffView(enabled: claude.enabled)
+            AssistantConversation(inWindow: inWindow)
         }
     }
 }
 
-/// Claude desactivado, o activado pero sin clave.
+/// Claude no se puede usar: apagado, sin clave, sin Claude Code o sin sesión.
 struct AssistantOffView: View {
     @Environment(\.theme) private var theme
-    let enabled: Bool
+    let problem: ClaudeProblem
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Image(systemName: enabled ? "key" : "text.bubble")
+                Image(systemName: problem.symbol)
                     .font(.system(size: 28, weight: .light))
                     .foregroundStyle(theme.palette.brass)
                     .accessibilityHidden(true)
-                Text(enabled ? "Falta tu clave de Anthropic" : "El asistente está apagado")
+                Text(problem.title)
                     .font(theme.uiFont(size: 16, weight: .semibold))
                     .foregroundStyle(theme.palette.textPrimary)
                     .accessibilityAddTraits(.isHeader)
-                Text(enabled
-                     ? "El asistente está activado, pero necesita tu clave API. Añádela en Ajustes → Claude."
-                     : "Funciona con tu propia cuenta de Anthropic y necesita internet. Leer, buscar y anotar siguen funcionando sin conexión.")
+                Text(problem.message)
                     .font(theme.uiFont(size: 13)).lineSpacing(3)
                     .foregroundStyle(theme.palette.textSecondary)
+                if problem == .signedOut { ClaudeSignInCommand().padding(.top, 2) }
                 SettingsLink { Text("Abrir Ajustes") }
                     .buttonStyle(.biblia(.primary))
                     .padding(.top, 4)

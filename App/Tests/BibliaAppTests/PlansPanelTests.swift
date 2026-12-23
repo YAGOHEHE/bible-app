@@ -148,6 +148,12 @@ private func fake(_ deltas: [String], failing: Bool = false, hanging: Bool = fal
 
 @Suite @MainActor struct ChatModelTests {
 
+    @Test func sinTransporteAvisaSinNombrarLaClave() {
+        let m = ChatModel(state: nil, isReady: { true }, makeTransport: { nil })
+        #expect(m.send("pregunta") == nil)
+        #expect(m.error == "Claude no está configurado. Revisa Ajustes → Claude.")
+    }
+
     private func model(_ next: @escaping () -> ChatModel.Transport) -> ChatModel {
         ChatModel(state: nil, isReady: { true }, makeTransport: { next() })
     }

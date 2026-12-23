@@ -56,10 +56,21 @@ vistas reales a PNG con `ImageRenderer` (claro y oscuro, en `build/widget-snapsh
 Módulo **opcional, apagado por defecto**. El núcleo lector sigue sin conexión; nada sale del equipo hasta que el
 usuario escribe en el chat o genera un plan.
 
-- **Credencial**: cada usuario pega **su propia** clave API de Anthropic en Ajustes → Claude. Se guarda cifrada en
-  el **Llavero** (`Keychain.swift`), nunca en disco en claro. Modelo por defecto `claude-sonnet-5-6` (configurable:
-  Sonnet / Haiku / Opus).
-- **Cliente**: `Claude/ClaudeClient.swift` habla HTTP directo con la API de Mensajes de Anthropic
+- **Dos conexiones** (`ClaudeBackend.swift`; el chat y los planes no saben cuál usan):
+  - **Clave API** (por defecto, en todas las compilaciones): cada usuario pega **su propia** clave API de Anthropic en
+    Ajustes → Claude. Se guarda cifrada en el **Llavero** (`Keychain.swift`), nunca en disco en claro.
+  - **Mi cuenta de Claude Code**: usa el Claude Code instalado en este Mac con la sesión del usuario
+    (`claude -p`, `ClaudeCodeClient.swift`); el consumo cuenta en su plan de Claude. **Solo existe en la compilación
+    personal** (`make_app_widgets.sh` pone `BibliaClaudeCode` en el Info.plist; `make_app.sh` no), porque los
+    términos de Anthropic no permiten que una app distribuida use los planes de Claude de sus usuarios sin
+    aprobación. Sin esa clave la opción no se muestra y la conexión es siempre la clave API.
+- **Sesión de Claude Code**: se inicia en Terminal con `claude auth login`. La app no inicia sesión ni ofrece una
+  propia: solo muestra el comando, lo copia y abre Terminal. Vuelve a comprobar la sesión al volver a la app.
+- **Claude Code aislado**: se lanza sin herramientas, sin cargar ajustes y sin guardar la sesión. Dos barreras evitan
+  que un `@archivo` escrito en el mensaje adjunte un fichero: `CLAUDE_CODE_DISABLE_ATTACHMENTS=1` y la sustitución
+  de `@` por `＠`.
+- **Modelo** por defecto `claude-sonnet-5-6` (configurable: Sonnet / Haiku / Opus), en las dos conexiones.
+- **Cliente de la clave API**: `Claude/ClaudeClient.swift` habla HTTP directo con la API de Mensajes de Anthropic
   (`POST /v1/messages`) por `URLSession` — no hay SDK de Swift oficial. Chat en *streaming* (SSE); generación de
   planes sin *streaming* (se necesita el JSON completo).
 - **Chatbot** (`Claude/ChatView.swift` + `ChatModel.swift`): asistente de estudio bíblico. Envía como contexto
