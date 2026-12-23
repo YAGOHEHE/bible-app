@@ -4,7 +4,7 @@ import AppKit
 import BibliaCore
 @testable import BibliaApp
 
-/// Rediseño «Códice»: paleta = tokens.json, contraste, Literata y fondos redondeados del lector.
+/// Paleta = tokens.json, contraste, Literata y fondos redondeados del lector.
 @Suite struct CodiceThemeTests {
     private static func hex(_ c: Color) -> String {
         let n = NSColor(c).usingColorSpace(.sRGB)!
@@ -33,21 +33,33 @@ import BibliaCore
         let t = try Self.tokens()
         for (name, p) in [("light", ThemePalette.light), ("dark", .dark), ("sepia", .sepia)] {
             let c = t[name]!
-            #expect(Self.hex(p.background) == c["background"])
-            #expect(Self.hex(p.accent) == c["accent"])
-            #expect(Self.hex(p.onAccent) == c["on-accent"])
-            #expect(Self.hex(p.selection) == c["selection"])
-            #expect(Self.hex(p.bookmarkMarker) == c["bookmark-marker"])
-            for (i, v) in p.versionAccent.enumerated() { #expect(Self.hex(v) == c["version-\(i + 1)"]) }
+            let roles: [(String, Color)] = [
+                ("background", p.background), ("surface", p.surface), ("card", p.card),
+                ("text-primary", p.textPrimary), ("text-secondary", p.textSecondary), ("text-muted", p.textMuted),
+                ("accent", p.accent), ("on-accent", p.onAccent), ("verse-number", p.verseNumber), ("heading", p.heading),
+                ("strong-underline", p.strongUnderline), ("brass", p.brass), ("brass-fill", p.brassFill),
+                ("on-brass-fill", p.onBrassFill), ("brass-soft", p.brassSoft), ("track", p.track),
+                ("search-highlight", p.searchHighlight), ("selection", p.selection), ("border", p.border),
+                ("border-input", p.borderInput), ("focus-ring", p.focusRing), ("danger", p.danger),
+                ("bookmark-marker", p.bookmarkMarker)]
+            for (k, v) in roles { #expect(Self.hex(v) == c[k], "\(name) \(k)") }
             for (h, k) in zip(HighlightColor.allCases, ["yellow", "green", "blue", "pink", "orange"]) {
                 #expect(Self.hex(p.highlight[h]!) == c["highlight-\(k)"], "\(name) \(k)")
             }
-            let bg = Self.hex(p.background)
-            for col in [p.textPrimary, p.textSecondary, p.textMuted, p.accent, p.verseNumber, p.heading, p.danger] + p.versionAccent {
-                #expect(Self.ratio(Self.hex(col), bg) >= 4.5, "\(name) \(Self.hex(col))")
+            for bg in [p.background, p.surface, p.card].map(Self.hex) {
+                for col in [p.textPrimary, p.textSecondary, p.textMuted, p.accent, p.brass, p.danger] {
+                    #expect(Self.ratio(Self.hex(col), bg) >= 4.5, "\(name) \(Self.hex(col)) sobre \(bg)")
+                }
+                #expect(Self.ratio(Self.hex(p.borderInput), bg) >= 3, "\(name) borderInput")
+                #expect(Self.ratio(Self.hex(p.brassFill), bg) >= 3, "\(name) brassFill")
             }
-            #expect(Self.ratio(Self.hex(p.borderInput), bg) >= 3, "\(name) borderInput")
             #expect(Self.ratio(Self.hex(p.onAccent), Self.hex(p.accent)) >= 4.5)
+            #expect(Self.ratio(Self.hex(p.onBrassFill), Self.hex(p.brassFill)) >= 4.5)
+            // texto y número de versículo siguen legibles sobre resaltados, seleccionados o no
+            for bg in Array(p.highlight.values) + Array(p.highlightSelected.values) + [p.selection] {
+                #expect(Self.ratio(Self.hex(p.textPrimary), Self.hex(bg)) >= 4.5, "\(name) \(Self.hex(bg))")
+                #expect(Self.ratio(Self.hex(p.verseNumber), Self.hex(bg)) >= 4.5, "\(name) \(Self.hex(bg))")
+            }
         }
     }
 

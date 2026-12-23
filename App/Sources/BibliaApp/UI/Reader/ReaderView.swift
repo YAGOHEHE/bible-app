@@ -10,12 +10,8 @@ struct ReaderView: View {
     var body: some View {
         Group {
             if state.items.isEmpty {
-                ContentUnavailableView {
-                    Label("Capítulo no disponible", systemImage: "book.closed")
-                } description: {
-                    Text("\(state.currentTranslation?.name ?? state.translationId) no incluye \(state.bookName(state.book)) \(state.chapter). Prueba con otra versión desde la barra de herramientas o navega a otro capítulo.")
-                }
-                .foregroundStyle(theme.palette.textSecondary)
+                EmptyState(title: "Capítulo no disponible", symbol: "book.closed",
+                           detail: "\(state.currentTranslation?.name ?? state.translationId) no incluye \(state.bookName(state.book)) \(state.chapter). Prueba con otra versión desde la barra de herramientas o navega a otro capítulo.")
             } else {
                 ChapterScroll().id(state.chapterKey)
             }
@@ -35,10 +31,10 @@ struct ToastView: View {
     var body: some View {
         Group {
             if let t = state.toast {
-                Text(t).font(.callout)
-                    .padding(.horizontal, 14).padding(.vertical, 8)
-                    .background(theme.palette.surface, in: Capsule())
-                    .overlay(Capsule().stroke(theme.palette.border))
+                Text(t).font(theme.uiFont(size: 13))
+                    .padding(.horizontal, 15).padding(.vertical, 8)
+                    .background(theme.palette.card, in: Capsule())
+                    .overlay(Capsule().strokeBorder(theme.palette.border, lineWidth: 1))
                     .foregroundStyle(theme.palette.textPrimary)
                     .padding(.bottom, 20)
                     .transition(.opacity)
@@ -71,7 +67,9 @@ private struct ChapterScroll: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ChapterHeaderView(bookName: state.bookName(state.book), chapter: state.chapter)
+                    ChapterHeaderView(bookName: state.bookName(state.book), chapter: state.chapter,
+                                      versionName: state.currentTranslation?.name ?? state.translationId,
+                                      verseCount: ChapterHeaderView.verseCount(state.items))
                         .padding(.top, 20).padding(.bottom, theme.pt * 0.9)
                         .id(-1)
                     ForEach(blocks) { b in
@@ -246,6 +244,8 @@ struct TextHighlight: Equatable {
     /// Modo Strong: tramos por versículo y palabra abierta en el inspector.
     var strongSpans: [Int: [StrongSpan]] = [:]
     var strongActive: StrongSelection?
+    /// El fondo de selección lo pinta quien envuelve el texto (la banda de la fila en columnas).
+    var selectedBehind = false
     /// Resaltados, marcadores y notas del capítulo (por referencia: valen para cualquier versión).
     var ann = ChapterAnnotations()
     static let none = TextHighlight()
@@ -268,13 +268,16 @@ struct TextHighlight: Equatable {
             guard let lo = chars.index(chars.startIndex, offsetBy: a, limitedBy: chars.endIndex),
                   let hi = chars.index(chars.startIndex, offsetBy: b, limitedBy: chars.endIndex), lo < hi else { continue }
             let active = strongActive == StrongSelection(strong: sp.strong, verse: verse, start: sp.start)
-            // Palabra con número: subrayado punteado fino (sin negrita ni color). Activa: fondo accent + texto onAccent.
+            // Palabra con número: subrayado punteado de latón (sin negrita ni color). Activa: además, fondo de selección.
+            body[lo..<hi].underlineStyle = Text.LineStyle(pattern: .dot, color: theme.palette.strongUnderline)
             if active {
-                body[lo..<hi].foregroundColor = theme.palette.onAccent
-                body[lo..<hi].backgroundColor = theme.palette.accent
-                body[lo..<hi][RoundedBGKey.self] = RoundedBG(color: theme.palette.accent, radius: 3)
-            } else {
-                body[lo..<hi].underlineStyle = Text.LineStyle(pattern: .dot, color: theme.palette.strongUnderline)
+                // Sobre un versículo ya seleccionado el fondo no la distingue: subrayado continuo azul.
+                if selectedBehind || body[lo..<hi].backgroundColor == theme.palette.selection {
+                    body[lo..<hi].underlineStyle = Text.LineStyle(pattern: .solid, color: theme.palette.accent)
+                }
+                body[lo..<hi].foregroundColor = theme.palette.textPrimary
+                body[lo..<hi].backgroundColor = theme.palette.selection
+                body[lo..<hi][RoundedBGKey.self] = RoundedBG(color: theme.palette.selection, radius: 4)
             }
             if let u = StrongLink.url(sp, verse: verse) { body[lo..<hi].link = u }
         }
@@ -421,28 +424,64 @@ enum VerseText {
     }
 }
 
-/// Cabecera de capítulo: nombre del libro en mayúsculas pequeñas y, debajo, el número grande en acento.
+/// Cabecera de capítulo: número grande en latón y, a su derecha, el nombre del libro con la versión y el número de
+/// versículos debajo. Si no caben lado a lado (letra grande, ventana estrecha), el nombre pasa debajo del número.
 struct ChapterHeaderView: View {
     @Environment(\.theme) private var theme
     let bookName: String
     let chapter: Int
+    /// `nil` en la vista en columnas: cada columna ya dice su versión.
+    var versionName: String?
+    var verseCount: Int = 0
+
+    /// Versículos reales del capítulo (un grupo fusionado cuenta por todos los que abarca).
+    static func verseCount(_ items: [DisplayVerse]) -> Int {
+        items.reduce(0) { $0 + max(1, $1.endNumber - $1.number + 1) }
+    }
+
+    private var detail: String {
+        let count = verseCount > 0 ? "\(verseCount) \(verseCount == 1 ? "versículo" : "versículos")" : nil
+        return [versionName, count].compactMap { $0 }.joined(separator: ", ")
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(bookName.uppercased())
-                .font(theme.chapterBookFont)
-                .tracking(Theme.chapterBookTracking)
-                .foregroundStyle(theme.palette.textMuted)
-            Text("\(chapter)")
-                .font(theme.chapterNumberFont)
-                .foregroundStyle(theme.palette.accent)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 16) {
+                number.fixedSize()
+                VStack(alignment: .leading, spacing: 2) {
+                    name.lineLimit(1).fixedSize()
+                    // Ancho ideal corto: un nombre de versión largo se parte en dos líneas en vez de apilar la cabecera.
+                    detailText.frame(idealWidth: 160, maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                number.lineLimit(1).minimumScaleFactor(0.5)
+                name.lineLimit(2).minimumScaleFactor(0.6)
+                detailText
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(bookName) \(chapter)")
+        .accessibilityValue(detail)
         .accessibilityAddTraits(.isHeader)
+    }
+
+    private var number: some View {
+        Text("\(chapter)")
+            .font(theme.chapterNumberFont)
+            .foregroundStyle(theme.palette.brass)
+    }
+    private var name: some View {
+        Text(bookName)
+            .font(theme.chapterBookFont)
+            .foregroundStyle(theme.palette.textPrimary)
+    }
+    private var detailText: some View {
+        Text(detail)
+            .font(theme.uiFont(size: 13)).monospacedDigit()
+            .foregroundStyle(theme.palette.textMuted)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -482,7 +521,8 @@ private struct ChapterNavButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 14, weight: .medium))
-            .foregroundStyle(configuration.isPressed ? theme.palette.accent : theme.palette.textSecondary)
+            .foregroundStyle(theme.palette.accent)
+            .opacity(configuration.isPressed ? 0.7 : 1)
             .contentShape(Rectangle())
     }
 }

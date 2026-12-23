@@ -8,23 +8,27 @@ struct ParallelView: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
+        VStack(spacing: 0) {
+            // Fuera del contenido: también con una sola versión se puede pasar a «Intercalado».
+            ParallelModeBar()
+            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(theme.palette.background)
+        .overlay(alignment: .bottom) { ToastView() }
+        .overlay(alignment: .topTrailing) { SearchTermsChip() }
+        .verseActionBarDock()
+    }
+
+    private var content: some View {
         Group {
             if !state.glossMode && state.parallelColumns.count < 2 {
-                ContentUnavailableView {
-                    Label("Activa otra versión para comparar", systemImage: "rectangle.split.2x1")
-                } description: {
-                    Text("La vista paralela necesita al menos dos versiones activas. Actívalas en el gestor de versiones.")
-                } actions: {
-                    Button("Abrir gestor de versiones") { state.showVersions = true }
+                EmptyState(title: "Activa otra versión para comparar", symbol: "rectangle.split.2x1",
+                           detail: "La vista paralela necesita al menos dos versiones activas. Actívalas en el gestor de versiones.") {
+                    Button("Abrir gestor de versiones") { state.showVersions = true }.buttonStyle(.biblia(.primary))
                 }
-                .foregroundStyle(theme.palette.textSecondary)
             } else if (state.glossMode ? state.glossRows : state.parallelRows).isEmpty {
-                ContentUnavailableView {
-                    Label("Capítulo no disponible", systemImage: "book.closed")
-                } description: {
-                    Text("Ninguna de las versiones activas incluye \(state.bookName(state.book)) \(state.chapter).")
-                }
-                .foregroundStyle(theme.palette.textSecondary)
+                EmptyState(title: "Capítulo no disponible", symbol: "book.closed",
+                           detail: "Ninguna de las versiones activas incluye \(state.bookName(state.book)) \(state.chapter).")
             } else {
                 GeometryReader { geo in
                     // BUG-002: ancho realmente disponible (tras barra lateral e inspector), no el de la ventana.
@@ -38,11 +42,27 @@ struct ParallelView: View {
                     + (state.glossMode ? "g" : "c"))
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(theme.palette.background)
-        .overlay(alignment: .bottom) { ToastView() }
-        .overlay(alignment: .topTrailing) { SearchTermsChip() }
-        .verseActionBarDock()
+    }
+}
+
+/// Franja bajo la barra de herramientas: «Columnas | Intercalado» y, en intercalado, el menú «Glosas».
+private struct ParallelModeBar: View {
+    @Environment(AppState.self) private var state
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        HStack(spacing: 12) {
+            SegmentedChoice(options: ParallelLayout.allCases.map { (value: $0, label: $0.label) },
+                            selection: Binding(get: { state.parallelLayout }, set: { state.setParallelLayout($0) }))
+                .fixedSize()
+                .help("Columnas o intercalado")
+                .accessibilityLabel("Disposición de la vista paralela")
+            if state.parallelLayout == .interleaved { GlossMenu() }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 42)
+        .overlay(alignment: .bottom) { Rectangle().fill(theme.palette.border).frame(height: 1) }
     }
 }
 
@@ -123,10 +143,11 @@ private struct ParallelContent: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        Text("\(state.bookName(state.book)) \(state.chapter)")
-                            .font(theme.chapterTitleFont)
-                            .foregroundStyle(theme.palette.textPrimary)
-                            .accessibilityAddTraits(.isHeader)
+                        ChapterHeaderView(bookName: state.bookName(state.book), chapter: state.chapter,
+                                          versionName: glossStyle
+                                              ? (state.currentTranslation?.name ?? state.translationId) : nil,
+                                          verseCount: glossStyle
+                                              ? ChapterHeaderView.verseCount(state.items) : state.parallelRows.count)
                             .padding(.bottom, theme.pt * (glossStyle ? 0.8 : 0.6))
                             .id(-1)
                         if state.glossMode && state.glossSet.effective(primary: state.translationId).isEmpty {
@@ -193,9 +214,6 @@ private struct ParallelContent: View {
     }
 }
 
-/// Color de acento (solo texto) de la versión `i` de la lista de columnas.
-func versionAccent(_ i: Int, _ theme: Theme) -> Color { theme.palette.versionAccent[i % 3] }
-
 func languageName(_ code: String) -> String {
     switch code { case "zh": "中文"; case "es": "Español"; case "en": "English"; default: code.uppercased() }
 }
@@ -209,10 +227,10 @@ private struct ColumnHeaders: View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             Color.clear.frame(width: ParallelMetrics.gutter, height: 1)
             HStack(alignment: .firstTextBaseline, spacing: ParallelMetrics.columnGap) {
-                ForEach(Array(state.parallelColumns.enumerated()), id: \.element.id) { i, t in
+                ForEach(state.parallelColumns) { t in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(t.id).font(theme.uiFont(size: 13, weight: .semibold))
-                            .foregroundStyle(versionAccent(i, theme))
+                            .foregroundStyle(theme.palette.textPrimary)
                             .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                         Text(t.name).font(theme.uiFont(size: 12))
                             .lineLimit(1).truncationMode(.tail)
@@ -236,9 +254,34 @@ private struct ColumnHeaders: View {
                 }
             }
         }
-        .padding(.horizontal, 24).padding(.vertical, 8)
+        .padding(.vertical, 8)
+        .overlay { ColumnRules(count: state.parallelColumns.count) }
+        .padding(.horizontal, 24)
         .background(theme.palette.background)
         .overlay(alignment: .bottom) { Rectangle().fill(theme.palette.border).frame(height: 1) }
+    }
+}
+
+/// Líneas verticales entre columnas, en mitad de cada hueco; repite la geometría de filas y cabeceras.
+private struct ColumnRules: View {
+    @Environment(\.theme) private var theme
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: ParallelMetrics.columnGap) {
+            ForEach(0..<max(0, count), id: \.self) { i in
+                Color.clear.frame(maxWidth: .infinity)
+                    .overlay(alignment: .leading) {
+                        if i > 0 {
+                            Rectangle().fill(theme.palette.border).frame(width: 1)
+                                .offset(x: -ParallelMetrics.columnGap / 2)
+                        }
+                    }
+            }
+        }
+        .padding(.leading, ParallelMetrics.gutter)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -279,7 +322,7 @@ private struct ParallelRowView: View {
                     .padding(.horizontal, -8).padding(.vertical, 2)
             }
         }
-        .overlay(alignment: .bottom) { Rectangle().fill(theme.palette.border).frame(height: 1) }
+        .overlay { ColumnRules(count: cols.count) }
         .contentShape(Rectangle())
         .onTapGesture {
             let m = NSEvent.modifierFlags
@@ -306,6 +349,7 @@ private struct ParallelCellView: View {
         var h = column.map { state.highlight(for: $0.id) } ?? TextHighlight(terms: state.searchTerms)
         h.flash = []; h.flashAlpha = 0
         h.ann.highlights = [:]
+        h.selectedBehind = selected
         return h
     }
 

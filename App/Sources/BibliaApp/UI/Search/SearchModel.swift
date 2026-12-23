@@ -24,7 +24,7 @@ final class SearchModel {
     static let pageSize = 500
     static let debounce: UInt64 = 250_000_000
 
-    var active = false                 // la barra lateral muestra la búsqueda
+    var active: Bool { state.sidebarMode == .search }   // la barra lateral muestra la búsqueda
     var focusToken = 0                 // +1 => enfocar el campo (⌘F)
     var query = ""
     var scope: SearchScopeChoice = .all
@@ -64,13 +64,12 @@ final class SearchModel {
     // MARK: activación (⌘F)
 
     func activate() {
-        state.showNotesPanel = false
-        active = true
+        state.showSidebar(.search)
         focusToken += 1
         loadHistory()
     }
 
-    func deactivate() { active = false }
+    func deactivate() { if active { state.showSidebar(.books) } }
 
     /// Lanza una búsqueda inmediata con ese texto (p. ej. desde "Buscar «…»" en Ir a referencia).
     func start(_ text: String) {

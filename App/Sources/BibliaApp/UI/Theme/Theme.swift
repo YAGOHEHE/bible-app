@@ -23,12 +23,18 @@ extension Color {
 }
 
 /// Valores copiados de `replica/design/tokens.json` (único sitio con colores literales).
+///
+/// Regla de los dos acentos: `accent` (azul) = lo que se pulsa o está seleccionado; `brass*` (latón) = la Escritura
+/// (números, referencias del día) y el progreso de lectura. No intercambiarlos.
+/// Fondos: `background` = página del lector; `surface` = ventana, barra lateral y hojas; `card` = tarjetas y campos.
 struct ThemePalette {
-    let background, surface, textPrimary, textSecondary, textMuted: Color
+    let background, surface, card, textPrimary, textSecondary, textMuted: Color
     let accent, onAccent, verseNumber, heading, strongUnderline: Color
+    /// Latón: `brass` para texto e iconos, `brassFill` para rellenos (con `onBrassFill` encima), `brassSoft` para fondos suaves.
+    let brass, brassFill, onBrassFill, brassSoft: Color
+    /// Carril de barras de progreso y fondo de los selectores segmentados.
+    let track: Color
     let searchHighlight, selection, border, borderInput, focusRing, danger: Color
-    /// Color de acento por versión (solo como color de texto: sigla/cabecera; contraste >= 4,5:1 sobre `background`).
-    let versionAccent: [Color]
     /// Fondos de resaltado (bajo el texto) y su mezcla con `selection` cuando el versículo está seleccionado.
     let highlight: [HighlightColor: Color]
     let highlightSelected: [HighlightColor: Color]
@@ -49,43 +55,43 @@ struct ThemePalette {
     }
 
     static let light = ThemePalette(
-        background: .hex(0xFBFAF7), surface: .hex(0xF2F0EA),
-        textPrimary: .hex(0x1C1A17), textSecondary: .hex(0x57534B), textMuted: .hex(0x6E6960),
-        accent: .hex(0x9E2B1F), onAccent: .hex(0xFFFFFF), verseNumber: .hex(0x9E2B1F),
-        heading: .hex(0x1C1A17), strongUnderline: .hex(0xB3A27E),
-        searchHighlight: .hex(0xF7E08A), selection: .hex(0xF2DFD6),
-        border: .hex(0xE4E0D6), borderInput: .hex(0x8A857B), focusRing: .hex(0x9E2B1F),
-        danger: .hex(0xB3261E),
-        versionAccent: [.hex(0x9E2B1F), .hex(0x2F5F8A), .hex(0x3F6B3A)],
-        highlight: highlights([0xF7E9A8, 0xDCEBCF, 0xD3E4F0, 0xF4D9DE, 0xF1DCC6], selection: 0xF2DFD6).0,
-        highlightSelected: highlights([0xF7E9A8, 0xDCEBCF, 0xD3E4F0, 0xF4D9DE, 0xF1DCC6], selection: 0xF2DFD6).1,
-        bookmarkMarker: .hex(0xC2412D))
+        background: .hex(0xFFFFFF), surface: .hex(0xF1F4F8), card: .hex(0xFFFFFF),
+        textPrimary: .hex(0x161B22), textSecondary: .hex(0x4A5462), textMuted: .hex(0x5F6978),
+        accent: .hex(0x2457D6), onAccent: .hex(0xFFFFFF), verseNumber: .hex(0x795808),
+        heading: .hex(0x161B22), strongUnderline: .hex(0xB5842A),
+        brass: .hex(0x795808), brassFill: .hex(0xB5842A), onBrassFill: .hex(0x1D1503), brassSoft: .hex(0xF0E3C8),
+        track: .hex(0xE4E9F0),
+        searchHighlight: .hex(0xF9E9A6), selection: .hex(0xE3EBFD), border: .hex(0xDCE2EA),
+        borderInput: .hex(0x7E8896), focusRing: .hex(0x2457D6), danger: .hex(0xB3261E),
+        highlight: highlights([0xF9E9A6, 0xD8ECCB, 0xCFE3F5, 0xF6D8DF, 0xF5DDC4], selection: 0xE3EBFD).0,
+        highlightSelected: highlights([0xF9E9A6, 0xD8ECCB, 0xCFE3F5, 0xF6D8DF, 0xF5DDC4], selection: 0xE3EBFD).1,
+        bookmarkMarker: .hex(0x795808))
 
     static let dark = ThemePalette(
-        background: .hex(0x16181B), surface: .hex(0x1E2125),
-        textPrimary: .hex(0xE9E5DB), textSecondary: .hex(0xB7B1A5), textMuted: .hex(0x8F897E),
-        accent: .hex(0xEE8B76), onAccent: .hex(0x2A0F09), verseNumber: .hex(0xEE8B76),
-        heading: .hex(0xE9E5DB), strongUnderline: .hex(0x7D7464),
-        searchHighlight: .hex(0x6A5A1A), selection: .hex(0x3A2621),
-        border: .hex(0x2E3237), borderInput: .hex(0x6F6A61), focusRing: .hex(0xEE8B76),
-        danger: .hex(0xFF8F86),
-        versionAccent: [.hex(0xEE8B76), .hex(0x8FB8E0), .hex(0x9BCB98)],
-        highlight: highlights([0x4A4220, 0x2A4128, 0x233B4C, 0x4A2932, 0x4B3420], selection: 0x3A2621).0,
-        highlightSelected: highlights([0x4A4220, 0x2A4128, 0x233B4C, 0x4A2932, 0x4B3420], selection: 0x3A2621).1,
-        bookmarkMarker: .hex(0xF08A6E))
+        background: .hex(0x1B1813), surface: .hex(0x15130F), card: .hex(0x262119),
+        textPrimary: .hex(0xECE3D1), textSecondary: .hex(0xC2B79F), textMuted: .hex(0xA0957F),
+        accent: .hex(0x9DB8FF), onAccent: .hex(0x101A33), verseNumber: .hex(0xD9AF61),
+        heading: .hex(0xECE3D1), strongUnderline: .hex(0xD9AF61),
+        brass: .hex(0xD9AF61), brassFill: .hex(0xD9AF61), onBrassFill: .hex(0x231A08), brassSoft: .hex(0x463A22),
+        track: .hex(0x393225),
+        searchHighlight: .hex(0x4F431C), selection: .hex(0x2A3045), border: .hex(0x393225),
+        borderInput: .hex(0x7F7561), focusRing: .hex(0x9DB8FF), danger: .hex(0xFF9A8F),
+        highlight: highlights([0x4F431C, 0x2C4329, 0x243C50, 0x4D2C35, 0x523820], selection: 0x2A3045).0,
+        highlightSelected: highlights([0x4F431C, 0x2C4329, 0x243C50, 0x4D2C35, 0x523820], selection: 0x2A3045).1,
+        bookmarkMarker: .hex(0xD9AF61))
 
     static let sepia = ThemePalette(
-        background: .hex(0xF4EDDD), surface: .hex(0xECE3CE),
-        textPrimary: .hex(0x33291D), textSecondary: .hex(0x54452F), textMuted: .hex(0x6B5A44),
-        accent: .hex(0x8A2E17), onAccent: .hex(0xFFF8EC), verseNumber: .hex(0x8A2E17),
-        heading: .hex(0x33291D), strongUnderline: .hex(0xB9A47C),
-        searchHighlight: .hex(0xEFCB62), selection: .hex(0xE6D3AE),
-        border: .hex(0xD9CDB1), borderInput: .hex(0x85704F), focusRing: .hex(0x8A2E17),
-        danger: .hex(0xA3271B),
-        versionAccent: [.hex(0x8A2E17), .hex(0x2F5A7A), .hex(0x3F6B3A)],
-        highlight: highlights([0xF0E1A8, 0xD4E0B0, 0xC3D9D6, 0xECCFC8, 0xEDCB9E], selection: 0xE6D3AE).0,
-        highlightSelected: highlights([0xF0E1A8, 0xD4E0B0, 0xC3D9D6, 0xECCFC8, 0xEDCB9E], selection: 0xE6D3AE).1,
-        bookmarkMarker: .hex(0xA3401C))
+        background: .hex(0xF6EFDF), surface: .hex(0xECE3CF), card: .hex(0xFBF6EA),
+        textPrimary: .hex(0x33291D), textSecondary: .hex(0x54452F), textMuted: .hex(0x685841),
+        accent: .hex(0x2B4C8C), onAccent: .hex(0xFFFFFF), verseNumber: .hex(0x7A4E0C),
+        heading: .hex(0x33291D), strongUnderline: .hex(0xA8741F),
+        brass: .hex(0x7A4E0C), brassFill: .hex(0xA8741F), onBrassFill: .hex(0x150E02), brassSoft: .hex(0xE9D7AE),
+        track: .hex(0xDFD3B8),
+        searchHighlight: .hex(0xF0DF9F), selection: .hex(0xDDDFE0), border: .hex(0xD8CBAE),
+        borderInput: .hex(0x85704F), focusRing: .hex(0x2B4C8C), danger: .hex(0xA3271B),
+        highlight: highlights([0xF0DF9F, 0xD2DFAF, 0xC6D8DB, 0xECCDC7, 0xEDCA9D], selection: 0xDDDFE0).0,
+        highlightSelected: highlights([0xF0DF9F, 0xD2DFAF, 0xC6D8DB, 0xECCDC7, 0xEDCA9D], selection: 0xDDDFE0).1,
+        bookmarkMarker: .hex(0x7A4E0C))
 }
 
 struct Theme {
@@ -159,13 +165,10 @@ struct Theme {
     var verseNumberBaseline: CGFloat { pt * 0.40 }
 
     var headingFont: Font { serifFont(size: pt * 0.92, weight: .semibold) }
-    /// Cabecera de capítulo: nombre del libro en mayúsculas pequeñas (SF semibold 12, espaciado 0,16 em)…
-    var chapterBookFont: Font { .system(size: 12, weight: .semibold) }
-    static let chapterBookTracking: CGFloat = 12 * 0.16
-    /// … y número de capítulo grande (Literata Medium, 3,8 × tamaño de lectura, color acento).
+    /// Cabecera de capítulo: número grande (Literata Medium, 3,8 × tamaño de lectura, latón) y, a su derecha,
+    /// el nombre del libro en la fuente del sistema.
     var chapterNumberFont: Font { serifFont(size: pt * 3.8, weight: .medium) }
-    /// Título de capítulo en una línea (vista paralela, hasta que se rediseñe): serif de 1,6 × lectura.
-    var chapterTitleFont: Font { serifFont(size: pt * 1.6, weight: .semibold) }
+    var chapterBookFont: Font { .system(size: max(20, pt * 1.25), weight: .semibold) }
     var verseGap: CGFloat { pt * 0.35 }
     var paragraphGap: CGFloat { pt * 0.9 }
 }
@@ -195,6 +198,7 @@ struct ThemedRoot: ViewModifier {
         content
             .environment(\.theme, Theme(palette: palette, fontScale: settings.fontScale,
                                         isSepia: settings.themeChoice == .sepia))
+            .tint(palette.accent)                      // controles nativos (interruptores, menús, casillas) en azul
             .preferredColorScheme(settings.themeChoice == .sepia ? .light :
                                     settings.themeChoice == .light ? .light :
                                     settings.themeChoice == .dark ? .dark : nil)

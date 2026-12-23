@@ -22,25 +22,27 @@ struct BookSidebar: View {
     var body: some View {
         let filtering = !filter.trimmingCharacters(in: .whitespaces).isEmpty
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
+            HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass").foregroundStyle(theme.palette.textMuted)
-                TextField("Filtrar libros", text: $filter)
+                TextField("Filtrar libros", text: $filter, prompt: Text(""))
                     .textFieldStyle(.plain)
+                    .fieldHint("Filtrar libros", visible: filter.isEmpty)
+                    .foregroundStyle(theme.palette.textPrimary)
                     .focused($filterFocused)
                     .onSubmit {
                         if let first = sections.first?.books.first { state.jump(book: first.book); filter = "" }
                     }
                     .accessibilityLabel("Filtrar libros por nombre")
                 if !filter.isEmpty {
-                    Button { filter = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    Button { filter = "" } label: { Image(systemName: "xmark") }
                         .buttonStyle(.plain).foregroundStyle(theme.palette.textMuted)
                         .accessibilityLabel("Borrar filtro")
                 }
             }
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 8).fill(theme.palette.surface))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.palette.border, lineWidth: 1))
-            .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 6)
+            .font(theme.uiFont(size: 13))
+            .padding(.horizontal, 9).padding(.vertical, 4).frame(minHeight: 30)
+            .fieldChrome(focused: filterFocused)
+            .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 8)
 
             if !filtering, !state.recentBooks.isEmpty { RecentChipsRow() }
 
@@ -55,21 +57,21 @@ struct BookSidebar: View {
                             get: { open },
                             set: { v in if !filtering { if sec.title.hasPrefix("Antiguo") { otOpen = v } else { ntOpen = v } } })) {
                             ForEach(sec.books, id: \.book) { b in
-                                BookRow(book: b).id("book-\(b.book)")
+                                BookRow(book: b)
                             }
                         } header: {
                             HStack(spacing: 6) {
-                                Text(sec.title).font(theme.uiFont(size: 11, weight: .semibold))
-                                    .textCase(.uppercase).tracking(0.8)
-                                Text("\(sec.count)").font(theme.uiFont(size: 11)).monospacedDigit()
+                                SectionLabel(sec.title).lineLimit(1)
+                                Text("\(sec.count)").font(theme.uiFont(size: 12)).monospacedDigit()
                                     .foregroundStyle(theme.palette.textMuted)
                                     .accessibilityLabel("\(sec.count) libros")
                             }
-                            .foregroundStyle(theme.palette.textMuted)
+                            .textCase(nil)
                         }
                     }
                     if sections.isEmpty {
-                        Text("Ningún libro coincide con «\(filter)»").foregroundStyle(theme.palette.textMuted)
+                        Text("Ningún libro coincide con «\(filter)»")
+                            .font(theme.uiFont(size: 13)).foregroundStyle(theme.palette.textMuted)
                     }
                 }
                 .listStyle(.sidebar)
@@ -81,8 +83,10 @@ struct BookSidebar: View {
         }
     }
 
+    /// Por la identidad del `ForEach` (el número de libro), no por un `.id` propio: la List solo conoce los `.id` de
+    /// las filas que ya ha cargado y el salto a un libro lejano se perdía.
     private func scrollToCurrent(_ proxy: ScrollViewProxy) {
-        DispatchQueue.main.async { withAnimation(.none) { proxy.scrollTo("book-\(state.book)", anchor: .center) } }
+        DispatchQueue.main.async { withAnimation(.none) { proxy.scrollTo(state.book, anchor: .center) } }
     }
 }
 
@@ -99,12 +103,7 @@ private struct RecentChipsRow: View {
                 ForEach(RecentChips.books(state.recentBooks), id: \.self) { n in
                     let current = n == state.book
                     Button { state.jump(book: n) } label: {
-                        Text(state.bookName(n)).font(theme.uiFont(size: 11, weight: current ? .semibold : .regular))
-                            .lineLimit(1)
-                            .padding(.horizontal, 9).padding(.vertical, 3)
-                            .foregroundStyle(current ? theme.palette.accent : theme.palette.textSecondary)
-                            .background(Capsule().fill(current ? theme.palette.accent.opacity(0.12) : Color.clear))
-                            .overlay(Capsule().strokeBorder(current ? Color.clear : theme.palette.border, lineWidth: 1))
+                        ChipLabel(text: state.bookName(n), active: current)
                     }
                     .buttonStyle(.plain)
                     .help("Ir a \(state.bookName(n)) (reciente)")
@@ -131,9 +130,9 @@ private struct BookRow: View {
                     .font(theme.uiFont(size: 13, weight: current ? .semibold : .regular))
                     .foregroundStyle(current ? theme.palette.accent : theme.palette.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 8).padding(.vertical, 4)
-                    .background(RoundedRectangle(cornerRadius: 6)
-                        .fill(current ? theme.palette.accent.opacity(0.12) : Color.clear))
+                    .padding(.horizontal, 9).padding(.vertical, 4)
+                    .background(RoundedRectangle(cornerRadius: Radius.control)
+                        .fill(current ? theme.palette.selection : Color.clear))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -145,23 +144,23 @@ private struct BookRow: View {
     }
 }
 
-/// Cuadrícula de capítulos del libro elegido: 7 columnas, celdas de 30 pt, capítulo actual con fondo acento.
+/// Cuadrícula de capítulos del libro elegido: 7 columnas, celdas de 27 pt de alto, capítulo actual en azul macizo.
 private struct ChapterGrid: View {
     @Environment(AppState.self) private var state
     @Environment(\.theme) private var theme
 
     var body: some View {
         let count = state.chapterCounts[safe: state.book - 1] ?? 0
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 22, maximum: 30), spacing: 4), count: 7),
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 22), spacing: 4), count: 7),
                   spacing: 4) {
             ForEach(1...max(1, count), id: \.self) { c in
                 let sel = c == state.chapter
                 Button { state.jump(book: state.book, chapter: c) } label: {
                     Text("\(c)").monospacedDigit()
                         .font(theme.uiFont(size: 12, weight: sel ? .semibold : .regular))
-                        .frame(maxWidth: .infinity, minHeight: 30, maxHeight: 30)
-                        .background(RoundedRectangle(cornerRadius: 6)
-                            .fill(sel ? theme.palette.accent : theme.palette.surface))
+                        .frame(maxWidth: .infinity, minHeight: 27, maxHeight: 27)
+                        .background(RoundedRectangle(cornerRadius: Radius.control)
+                            .fill(sel ? theme.palette.accent : theme.palette.card))
                         .foregroundStyle(sel ? theme.palette.onAccent : theme.palette.textPrimary)
                 }
                 .buttonStyle(.plain)
@@ -169,7 +168,7 @@ private struct ChapterGrid: View {
                 .accessibilityAddTraits(sel ? .isSelected : [])
             }
         }
-        .padding(.vertical, 4)
+        .padding(.horizontal, 4).padding(.vertical, 4)
         .listRowSeparator(.hidden)
     }
 }

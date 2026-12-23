@@ -7,16 +7,22 @@ struct BibliaApp: App {
     @State private var state: AppState
     @State private var search: SearchModel
     @State private var claude: ClaudeSettings
+    /// Compartidos por la barra lateral y las ventanas: la conversación y el plan abierto son los mismos en ambos sitios.
+    @State private var chat: ChatModel
+    @State private var plans: PlansModel
 
     init() {
         LegacyMigration.runAtLaunch()
         FontRegistry.registerBundledFonts()   // Literata (OFL); si falla, el lector usa la serif del sistema
         let s = AppSettings()
         _settings = State(initialValue: s)
-        let st = AppState(settings: s)
+        let st = AppState(settings: s, publishesWidgets: true)
         _state = State(initialValue: st)
         _search = State(initialValue: SearchModel(state: st))
-        _claude = State(initialValue: ClaudeSettings())
+        let c = ClaudeSettings()
+        _claude = State(initialValue: c)
+        _chat = State(initialValue: ChatModel(settings: c, state: st))
+        _plans = State(initialValue: PlansModel(settings: c, state: st))
     }
 
     var body: some Scene {
@@ -26,17 +32,21 @@ struct BibliaApp: App {
                 .environment(search)
                 .environment(settings)
                 .environment(claude)
+                .environment(chat)
+                .environment(plans)
                 .themedRoot(settings)
                 .task {
                     state.bootstrap()
                     applyLaunchArguments()
                 }
                 .onOpenURL { handleWidgetURL($0) }
+                // un enlace de widget usa la ventana abierta en vez de crear otra
+                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
         }
         .defaultSize(width: 1280, height: 820)
         .commands {
             ReaderCommands(state: state, settings: settings, search: search)
-            ClaudeCommands(claude: claude)
+            ClaudeCommands(state: state)
         }
 
         Window("Acerca de Biblia", id: "about") {
@@ -48,6 +58,7 @@ struct BibliaApp: App {
             ChatView()
                 .environment(state)
                 .environment(claude)
+                .environment(chat)
                 .themedRoot(settings)
         }
         .defaultSize(width: 480, height: 620)
@@ -56,6 +67,7 @@ struct BibliaApp: App {
             PlansView()
                 .environment(state)
                 .environment(claude)
+                .environment(plans)
                 .themedRoot(settings)
         }
         .defaultSize(width: 720, height: 560)
@@ -73,15 +85,14 @@ struct BibliaApp: App {
 extension BibliaApp {
     /// Enlaces desde los widgets (`biblia://…`):
     ///   `biblia://goto?ref=Juan%203%3A16` → ir a la referencia · `biblia://search` → abrir búsqueda ·
-    ///   `biblia://history` → abrir historial.
+    ///   `biblia://history` → abrir historial · `biblia://plans` → apartado «Planes» de la barra lateral.
     @MainActor private func handleWidgetURL(_ url: URL) {
         guard url.scheme == "biblia" else { return }
         let comps = URLComponents(url: url, resolvingAgainstBaseURL: false)
         switch url.host {
         case "goto":
             if let ref = comps?.queryItems?.first(where: { $0.name == "ref" })?.value, !ref.isEmpty {
-                if state.load == .ready { state.goTo(ref) }
-                else { UserDefaults.standard.set(ref, forKey: "startGoto") }   // aún arrancando: lo aplica applyLaunchArguments
+                state.goToWhenReady(ref)
             } else {
                 state.showGoto = true    // «Ir a referencia…» sin destino: abre la barra
             }
@@ -89,6 +100,8 @@ extension BibliaApp {
             search.activate()
         case "history":
             state.showHistory = true
+        case "plans":
+            state.showSidebar(.plans)
         default:
             break
         }
@@ -100,6 +113,8 @@ extension BibliaApp {
     @MainActor private func applyLaunchArguments() {
         guard state.load == .ready else { return }
         let d = UserDefaults.standard
+        // versiones anteriores dejaban aquí el pasaje de un widget y la app volvía a él en cada arranque
+        d.removeObject(forKey: "startGoto")
         if let t = d.string(forKey: "startTranslation") { state.setTranslation(t) }
         if let q = d.string(forKey: "startGoto") { state.goTo(q) }
         if d.object(forKey: "strongMode") != nil { state.setStrongMode(d.bool(forKey: "strongMode")) }
@@ -160,15 +175,20 @@ extension BibliaApp {
 }
 
 struct ClaudeCommands: Commands {
-    let claude: ClaudeSettings
+    let state: AppState
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
-        CommandMenu("Claude") {
-            Button("Asistente de estudio…") { openWindow(id: "chat") }
+        CommandMenu("Estudio") {
+            Button("Asistente de estudio") { state.showSidebar(.assistant) }
                 .keyboardShortcut("j", modifiers: .command)
-            Button("Planes de lectura…") { openWindow(id: "plans") }
+            Button("Planes de lectura") { state.showSidebar(.plans) }
                 .keyboardShortcut("p", modifiers: [.command, .shift])
+            Divider()
+            Button("Asistente en su ventana…") { openWindow(id: "chat") }
+                .keyboardShortcut("j", modifiers: [.command, .option])
+            Button("Planes en su ventana…") { openWindow(id: "plans") }
+                .keyboardShortcut("p", modifiers: [.command, .option])
         }
     }
 }
@@ -277,7 +297,7 @@ struct ReaderCommands: Commands {
 
 extension BibliaApp {
     /// `-openNote "Rom 8:28"` (crea una nota de ejemplo si no hay y abre la pestaña Nota; `-notePreview 1` muestra la vista
-    /// previa), `-showRefs "John 3:16"` (pestaña Referencias), `-sidebar notes|search|books`. Solo capturas y pruebas manuales.
+    /// previa), `-showRefs "John 3:16"` (pestaña Referencias), `-sidebar books|search|notes|assistant|plans`. Solo capturas y pruebas manuales.
     @MainActor private func applyNoteArguments(_ d: UserDefaults) {
         func resolve(_ text: String) -> BibleRef? {
             if case .success(let r) = GotoResolver.resolve(text, chapterCounts: state.chapterCounts) { return r }
@@ -303,11 +323,8 @@ extension BibliaApp {
             state.navigate(to: ref)
             state.showCrossRefs(for: a...(ref.verseTo ?? a))
         }
-        switch d.string(forKey: "sidebar") {
-        case "notes": search.deactivate(); state.showNotesPanel = true
-        case "search": search.activate()
-        case "books": search.deactivate(); state.showNotesPanel = false
-        default: break
+        if let m = d.string(forKey: "sidebar").flatMap(SidebarMode.init(rawValue:)) {
+            if m == .search { search.activate() } else { state.showSidebar(m) }
         }
     }
 }

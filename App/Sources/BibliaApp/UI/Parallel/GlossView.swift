@@ -3,7 +3,7 @@ import SwiftUI
 import AppKit
 
 /// Un versículo del modo «Principal + glosas»: lectura normal de la principal (títulos, poesía, número una vez)
-/// y, debajo, una línea pequeña, sangrada y gris por glosa, con la sigla en el color de acento de la versión.
+/// y, debajo, una línea pequeña por glosa, con la sigla discreta en una columna a la izquierda y el texto en color secundario.
 struct GlossGroupView: View {
     @Environment(AppState.self) private var state
     @Environment(\.theme) private var theme
@@ -15,7 +15,7 @@ struct GlossGroupView: View {
         VStack(alignment: .leading, spacing: 0) {
             if group.primaryMissing {
                 Text("\(group.number)\u{2009}\u{2014}")
-                    .font(.system(size: theme.pt * 0.85)).foregroundStyle(theme.palette.textMuted)
+                    .font(.system(size: theme.pt * 0.85)).foregroundStyle(theme.palette.verseNumber)
                     .padding(.top, theme.pt * 0.9)
                     .accessibilityLabel("Versículo \(group.number) no existe en la versión principal")
             }
@@ -55,9 +55,9 @@ struct GlossLineView: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(line.translationId)
-                .font(.system(size: theme.pt * 0.66, weight: .bold).smallCaps())
-                .tracking(0.4)
-                .foregroundStyle(versionAccent(line.versionIndex, theme))
+                .font(.system(size: theme.pt * 0.58, weight: .semibold))
+                .tracking(0.3)
+                .foregroundStyle(theme.palette.textMuted)
                 .frame(width: theme.pt * 3.0, alignment: .leading)
                 .lineLimit(1)
             switch line.content {
@@ -72,7 +72,6 @@ struct GlossLineView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(.leading, theme.pt * 1.5)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
     }
@@ -90,7 +89,7 @@ struct GlossLineView: View {
         if v.endNumber > v.number {
             var r = AttributedString("\(v.label)\u{2009}")
             r.font = .system(size: theme.pt * 0.6, weight: .semibold).monospacedDigit()
-            r.foregroundColor = theme.palette.textMuted
+            r.foregroundColor = theme.palette.verseNumber
             out += r
         }
         var body = AttributedString(v.text)

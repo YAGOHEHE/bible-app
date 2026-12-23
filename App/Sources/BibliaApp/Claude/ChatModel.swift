@@ -13,24 +13,59 @@ final class ChatModel {
         var isStreaming: Bool = false
     }
 
+    /// Fragmentos de la respuesta conforme llegan. Cancelar a quien los consume corta también la petición.
+    typealias Transport = (_ system: String, _ messages: [ClaudeMessage]) -> AsyncThrowingStream<String, Error>
+
     var turns: [Turn] = []
     var input: String = ""
-    var isSending: Bool = false
+    private(set) var isSending: Bool = false
     var error: String?
 
-    private let settings: ClaudeSettings
     private weak var state: AppState?
+    private let isReady: () -> Bool
+    private let makeTransport: () -> Transport?
+    @ObservationIgnored private var sendTask: Task<Void, Never>?
 
-    init(settings: ClaudeSettings, state: AppState?) {
-        self.settings = settings
+    convenience init(settings: ClaudeSettings, state: AppState?) {
+        self.init(state: state, isReady: { settings.isReady },
+                  makeTransport: { settings.makeClient().map(ChatModel.transport) })
+    }
+
+    /// Inicializador con las dependencias sueltas: los tests lo usan sin red ni Llavero.
+    init(state: AppState?, isReady: @escaping () -> Bool, makeTransport: @escaping () -> Transport?) {
         self.state = state
+        self.isReady = isReady
+        self.makeTransport = makeTransport
+    }
+
+    nonisolated private static func transport(_ client: ClaudeClient) -> Transport {
+        { system, messages in
+            AsyncThrowingStream { continuation in
+                let task = Task {
+                    do {
+                        try await client.stream(system: system, messages: messages, maxTokens: 2048) {
+                            continuation.yield($0)
+                        }
+                        continuation.finish()
+                    } catch {
+                        continuation.finish(throwing: error)
+                    }
+                }
+                continuation.onTermination = { _ in task.cancel() }
+            }
+        }
     }
 
     var canSend: Bool {
-        settings.isReady && !isSending && !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        isReady() && !isSending && !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
+    var canClear: Bool { !turns.isEmpty && !isSending }
+    var canRetry: Bool { error != nil && !isSending && ChatLogic.retryTurns(turns) != nil }
 
-    func clear() { turns.removeAll(); error = nil }
+    func clear() {
+        guard !isSending else { return }
+        turns.removeAll(); error = nil
+    }
 
     /// Contexto del pasaje actual, para que «explícame este capítulo» funcione sin que el usuario lo escriba.
     private func systemPrompt() -> String {
@@ -49,33 +84,103 @@ final class ChatModel {
         """
     }
 
-    func send() async {
-        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard settings.isReady, !text.isEmpty, !isSending else { return }
-        guard let client = settings.makeClient() else {
-            error = ClaudeError.noAPIKey.errorDescription; return
+    /// Envía `question` (una sugerencia) o, si es `nil`, lo escrito en el campo.
+    /// Devuelve la tarea de la respuesta, o `nil` si no se envió nada.
+    @discardableResult
+    func send(_ question: String? = nil) -> Task<Void, Never>? {
+        let text = (question ?? input).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isReady(), !text.isEmpty, !isSending else { return nil }
+        guard let transport = makeTransport() else {
+            error = ClaudeError.noAPIKey.errorDescription; return nil
         }
-        error = nil
-        input = ""
-        isSending = true
+        if question == nil { input = "" }
         turns.append(Turn(role: .user, text: text))
-        var reply = Turn(role: .assistant, text: "", isStreaming: true)
-        turns.append(reply)
-        let replyIndex = turns.count - 1
+        return respond(using: transport)
+    }
 
-        let history = turns.prefix(replyIndex).map { ClaudeMessage(role: $0.role, content: $0.text) }
-
-        do {
-            try await client.stream(system: systemPrompt(), messages: Array(history), maxTokens: 2048) { [weak self] delta in
-                guard let self else { return }
-                reply.text += delta
-                if self.turns.indices.contains(replyIndex) { self.turns[replyIndex].text = reply.text }
-            }
-        } catch {
-            self.error = (error as? ClaudeError)?.errorDescription ?? error.localizedDescription
-            if reply.text.isEmpty, turns.indices.contains(replyIndex) { turns.remove(at: replyIndex) }
+    /// Vuelve a pedir la respuesta a la última pregunta, sin repetirla en la conversación.
+    @discardableResult
+    func retry() -> Task<Void, Never>? {
+        guard isReady(), !isSending, let kept = ChatLogic.retryTurns(turns) else { return nil }
+        guard let transport = makeTransport() else {
+            error = ClaudeError.noAPIKey.errorDescription; return nil
         }
-        if turns.indices.contains(replyIndex) { turns[replyIndex].isStreaming = false }
+        turns = kept
+        return respond(using: transport)
+    }
+
+    /// Para la respuesta en curso; lo ya recibido se conserva.
+    func stop() { sendTask?.cancel() }
+
+    private func respond(using transport: Transport) -> Task<Void, Never> {
+        error = nil
+        isSending = true
+        let history = turns.map { ClaudeMessage(role: $0.role, content: $0.text) }
+        let reply = Turn(role: .assistant, text: "", isStreaming: true)
+        turns.append(reply)
+        let stream = transport(systemPrompt(), history)
+
+        let task = Task { [weak self] in
+            do {
+                for try await delta in stream {
+                    self?.append(delta, to: reply.id)
+                }
+            } catch {
+                // Parar no es un fallo (URLSession lo comunica como error de red).
+                if !Task.isCancelled {
+                    self?.error = (error as? ClaudeError)?.errorDescription ?? error.localizedDescription
+                }
+            }
+            self?.finish(reply.id)
+        }
+        sendTask = task
+        return task
+    }
+
+    private func append(_ delta: String, to id: UUID) {
+        guard let i = turns.firstIndex(where: { $0.id == id }) else { return }
+        turns[i].text += delta
+    }
+
+    private func finish(_ id: UUID) {
+        if let i = turns.firstIndex(where: { $0.id == id }) {
+            if turns[i].text.isEmpty { turns.remove(at: i) } else { turns[i].isStreaming = false }
+        }
         isSending = false
+        sendTask = nil
+    }
+}
+
+/// Lógica pura del asistente.
+enum ChatLogic {
+    /// Preguntas de arranque para el capítulo abierto. Son plantillas locales: no se consulta a Claude.
+    static func suggestions(book: String, chapter: Int) -> [String] {
+        ["Resume \(book) \(chapter) en tres ideas",
+         "¿Cuál es el contexto de \(book) \(chapter)?",
+         "¿Qué palabras clave tiene \(book) \(chapter)?"]
+    }
+
+    /// La conversación hasta la última pregunta (sin la respuesta a medias), o `nil` si no hay pregunta.
+    static func retryTurns(_ turns: [ChatModel.Turn]) -> [ChatModel.Turn]? {
+        guard let last = turns.lastIndex(where: { $0.role == .user }) else { return nil }
+        return Array(turns[...last])
+    }
+
+    /// «## Título» → «**Título**»: el Markdown en línea no entiende títulos y dejaría las almohadillas a la vista.
+    static func headingsAsBold(_ text: String) -> String {
+        text.components(separatedBy: "\n").map { line in
+            guard let mark = line.range(of: #"^#{1,6}\s+"#, options: .regularExpression) else { return line }
+            let title = line[mark.upperBound...].replacingOccurrences(of: "**", with: "").trimmingCharacters(in: .whitespaces)
+            return title.isEmpty ? "" : "**\(title)**"
+        }.joined(separator: "\n")
+    }
+
+    /// Markdown en línea (negrita, cursiva…) conservando saltos y párrafos; si no se entiende, el texto tal cual.
+    /// Los enlaces quedan como texto: la respuesta no debe poder abrir direcciones.
+    static func markdown(_ text: String) -> AttributedString {
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        guard var out = try? AttributedString(markdown: headingsAsBold(text), options: options) else { return AttributedString(text) }
+        for range in out.runs.filter({ $0.link != nil }).map(\.range) { out[range].link = nil }
+        return out
     }
 }

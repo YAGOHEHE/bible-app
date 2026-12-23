@@ -39,8 +39,16 @@ final class AppState {
     var refsChapter = 0
     /// +1 con cada cambio de anotaciones (el panel «Notas» se refresca al observarlo).
     var annotationVersion = 0
-    /// La barra lateral muestra el panel «Notas».
-    var showNotesPanel = false
+    /// Ventana estrecha: la barra de herramientas muestra solo iconos (lo mide `RootView`).
+    var compactToolbar = false
+    /// Apartado visible en la barra lateral. Cambiarlo con `showSidebar(_:)`, que además la despliega si estaba oculta.
+    private(set) var sidebarMode: SidebarMode = .books
+    /// +1 => RootView vuelve a mostrar la barra lateral (ventana estrecha o cerrada a mano).
+    private(set) var sidebarReveal = 0
+    func showSidebar(_ mode: SidebarMode) {
+        sidebarMode = mode
+        sidebarReveal += 1
+    }
     var refsTarget: ClosedRange<Int>?
     var anchorVerse = 1
     var scrollRequest = ScrollRequest(token: 0, verse: 1)
@@ -98,10 +106,14 @@ final class AppState {
     @ObservationIgnored private var tokenCounter = 0
     @ObservationIgnored private var flashTask: Task<Void, Never>?
     @ObservationIgnored let settings: AppSettings
+    /// Solo la app publica en el App Group: por defecto está apagado para que los tests no pisen
+    /// los datos reales que leen los widgets instalados.
+    @ObservationIgnored let publishesWidgets: Bool
 
-    init(settings: AppSettings? = nil, defaults: UserDefaults = .standard) {
+    init(settings: AppSettings? = nil, defaults: UserDefaults = .standard, publishesWidgets: Bool = false) {
         self.settings = settings ?? AppSettings(defaults: defaults)
         self.defaults = defaults
+        self.publishesWidgets = publishesWidgets
         noteEditor.onChange = { [weak self] in self?.reloadAnnotations() }
         annotationList.onMutation = { [weak self] in self?.reloadAnnotations() }
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil,
@@ -176,6 +188,15 @@ final class AppState {
         load = .ready
         reloadChapter(scrollTo: anchorVerse)
         touchRecent()
+        if let ref = pendingGoto { pendingGoto = nil; goTo(ref) }
+    }
+
+    /// Pasaje pedido (p. ej. desde un widget) antes de que la base esté lista; se abre una sola vez.
+    @ObservationIgnored private var pendingGoto: String?
+
+    /// Abre la referencia ahora o, si la app aún está arrancando, en cuanto esté lista.
+    func goToWhenReady(_ ref: String) {
+        if load == .ready { goTo(ref) } else { pendingGoto = ref }
     }
 
     private func loadBookNames() throws {
@@ -438,7 +459,7 @@ final class AppState {
     /// Escribe el estado compartido del App Group y recarga las *timelines* de los widgets.
     /// Barato (una lectura de historial + una de la BD), seguro si algo falta.
     private func syncWidgets() {
-        guard load == .ready else { return }
+        guard publishesWidgets, load == .ready else { return }
         if spanishBookNames.isEmpty, let names = try? transRepo?.bookNames(language: "es") {
             spanishBookNames = Dictionary(uniqueKeysWithValues: names.map { ($0.book, $0.name) })
         }
@@ -446,9 +467,9 @@ final class AppState {
         let snippet = (try? verseRepo?.chapter(translationId: translationId, book: book, chapter: chapter))?
             .first?.text ?? ""
         let plan = try? user?.activePlanWidgetProgress()
-        let changed = WidgetSync.update(user: user, translationId: translationId, book: book, chapter: chapter,
-                                        referenceLabel: label, snippet: snippet, plan: plan)
-        if changed != nil { WidgetCenter.shared.reloadAllTimelines() }
+        let shared = WidgetSync.makeState(user: user, translationId: translationId, book: book, chapter: chapter,
+                                          referenceLabel: label, snippet: snippet, plan: plan)
+        WidgetSync.publish(shared) { WidgetCenter.shared.reloadAllTimelines() }
     }
 
     /// Llamar tras cambios en los planes de lectura para refrescar el widget de progreso.
@@ -475,8 +496,8 @@ final class AppState {
         guard p != position || verse != nil else { return }
         book = p.book; chapter = p.chapter
         reloadChapter(scrollTo: verse)
-        touchRecent()
         record(kind: kind, verse: verse)
+        touchRecent()   // después de guardar: los widgets cuentan ya esta lectura
     }
 
     // MARK: ir a referencia (⌘L) y abrir resultados de búsqueda (F04, F05)
@@ -518,8 +539,8 @@ final class AppState {
     func open(ref: BibleRef, record shouldRecord: Bool = true) {
         book = ref.book; chapter = ref.chapter
         reloadChapter(scrollTo: ref.verseFrom)
-        touchRecent()
         if shouldRecord { record(kind: "jump", verse: ref.verseFrom) }
+        touchRecent()   // después de guardar: los widgets cuentan ya esta lectura
         if let a = ref.verseFrom { flash(verses: a...(ref.verseTo ?? a)) } else { clearFlash() }
     }
 

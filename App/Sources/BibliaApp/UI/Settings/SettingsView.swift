@@ -8,80 +8,172 @@ struct SettingsView: View {
     @Environment(ClaudeSettings.self) private var claude
     @Environment(\.theme) private var theme
     @State private var keyField: String = ""
+    @FocusState private var keyFocused: Bool
 
     var body: some View {
         @Bindable var s = settings
         @Bindable var claude = claude
-        Form {
-            Section("Lectura") {
-                Picker("Versión predeterminada", selection: Binding(
-                    get: { s.defaultTranslation },
-                    set: { s.defaultTranslation = $0; state.setTranslation($0) })) {
-                    ForEach(state.translations) { Text("\($0.name) (\($0.id))").tag($0.id) }
-                }
-                LabeledContent("Tamaño de texto") {
-                    HStack {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                group("Lectura") {
+                    row("Versión predeterminada") {
+                        Picker("Versión predeterminada", selection: Binding(
+                            get: { s.defaultTranslation },
+                            set: { s.defaultTranslation = $0; state.setTranslation($0) })) {
+                            ForEach(state.translations) { Text("\($0.name) (\($0.id))").tag($0.id) }
+                        }
+                        .labelsHidden().frame(maxWidth: 280, alignment: .trailing)
+                    }
+                    line
+                    row("Tamaño de texto") {
                         Slider(value: $s.fontScale, in: FontScale.min...FontScale.max, step: FontScale.step)
+                            .frame(maxWidth: 220)
                             .accessibilityLabel("Tamaño de lectura")
                             .accessibilityValue("\(Int((s.fontScale * 100).rounded())) por ciento")
                         Text("\(Int((s.fontScale * 100).rounded())) %").monospacedDigit().frame(width: 52, alignment: .trailing)
                     }
+                    line
+                    row("Diseño") {
+                        Picker("Diseño", selection: $s.verseLayout) {
+                            ForEach(VerseLayout.allCases) { Text($0.label).tag($0) }
+                        }
+                        .labelsHidden().fixedSize()
+                    }
+                    line
+                    switchRow("Mostrar títulos de sección", isOn: $s.showHeadings)
                 }
-                Picker("Diseño", selection: $s.verseLayout) {
-                    ForEach(VerseLayout.allCases) { Text($0.label).tag($0) }
-                }
-                Toggle("Mostrar títulos de sección", isOn: $s.showHeadings)
-            }
-            Section("Versiones (vista paralela)") {
-                VersionEmptyNote()
-                ForEach(state.versionSet.order.compactMap { id in state.translations.first { $0.id == id } }) { t in
-                    VersionRow(t: t, showMoveButtons: true)
-                }
-                Button("Importar módulo…") {}.disabled(true).help("Próximamente")
-            }
-            Section("Apariencia") {
-                Picker("Tema", selection: $s.themeChoice) {
-                    ForEach(ThemeChoice.allCases) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                Text("Sepia usa fondo de papel y apariencia clara en toda la ventana.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Section("Claude (opcional)") {
-                Toggle("Activar asistente y planes con Claude", isOn: $claude.enabled)
-                Text("Función opcional que usa internet y tu cuenta de Anthropic. El resto de la app funciona sin conexión; nada se envía hasta que escribes en el chat o generas un plan.")
-                    .font(.caption).foregroundStyle(.secondary)
 
-                Picker("Modelo", selection: $claude.model) {
-                    ForEach(ClaudeModel.allCases) { Text($0.displayName).tag($0) }
-                }
-                .disabled(!claude.enabled)
+                versions
 
-                LabeledContent("Clave API de Anthropic") {
-                    HStack {
-                        SecureField(claude.hasKey ? "•••• guardada en el Llavero" : "sk-ant-…", text: $keyField)
-                            .textFieldStyle(.roundedBorder)
-                        Button("Guardar") { claude.setAPIKey(keyField); keyField = "" }
-                            .disabled(keyField.trimmingCharacters(in: .whitespaces).isEmpty)
-                        if claude.hasKey {
-                            Button("Quitar") { claude.clearAPIKey() }
+                group("Apariencia") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Tema")
+                        SegmentedChoice(options: ThemeChoice.allCases.map { (value: $0, label: $0.label) },
+                                        selection: $s.themeChoice)
+                            .accessibilityLabel("Tema")
+                        caption("Sepia usa fondo de papel y apariencia clara en toda la ventana.")
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 10)
+                }
+
+                group("Claude (opcional)") {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text("Activar asistente y planes con Claude").accessibilityHidden(true)
+                            Spacer(minLength: 8)
+                            toggle("Activar asistente y planes con Claude", isOn: $claude.enabled)
+                        }
+                        caption("Función opcional que usa internet y tu cuenta de Anthropic. El resto de la app funciona sin conexión; nada se envía hasta que escribes en el chat o generas un plan.")
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 10)
+                    line
+                    row("Modelo") {
+                        Picker("Modelo", selection: $claude.model) {
+                            ForEach(ClaudeModel.allCases) { Text($0.displayName).tag($0) }
+                        }
+                        .labelsHidden().fixedSize()
+                        .disabled(!claude.enabled)
+                    }
+                    line
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 8) {
+                            Text("Clave API de Anthropic")
+                            Spacer(minLength: 8)
+                            apiKey
+                        }
+                        caption("La clave se guarda cifrada en el Llavero de tu Mac, nunca en disco en claro. Consíguela en console.anthropic.com. Cada persona usa y paga su propia clave.")
+                        if claude.enabled && !claude.hasKey {
+                            Label("Añade una clave para usar el chat y los planes.", systemImage: "exclamationmark.triangle")
+                                .font(theme.uiFont(size: 11.5, weight: .medium)).foregroundStyle(theme.palette.danger)
                         }
                     }
+                    .padding(.horizontal, 12).padding(.vertical, 10)
                 }
-                Text("La clave se guarda cifrada en el Llavero de tu Mac, nunca en disco en claro. Consíguela en console.anthropic.com. Cada persona usa y paga su propia clave.")
-                    .font(.caption).foregroundStyle(.secondary)
-                if claude.enabled && !claude.hasKey {
-                    Label("Añade una clave para usar el chat y los planes.", systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(.orange)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    SectionLabel("Vista previa")
+                    preview
                 }
             }
-            Section("Vista previa") {
-                preview
-            }
+            .font(theme.uiFont(size: 13))
+            .foregroundStyle(theme.palette.textPrimary)
+            .padding(16)
         }
-        .formStyle(.grouped)
-        .frame(width: 520)
-        .fixedSize(horizontal: false, vertical: true)
+        // Altura fija: cabe en una pantalla de 13 pulgadas y el resto se recorre con desplazamiento.
+        .frame(width: 520, height: 700)
+        .background(theme.palette.surface)
+    }
+
+    private var versions: some View {
+        let ordered = state.versionSet.order.compactMap { id in state.translations.first { $0.id == id } }
+        return VStack(alignment: .leading, spacing: 6) {
+            SectionLabel("Versiones (vista paralela)")
+            VersionEmptyNote()
+            VStack(spacing: 0) {
+                ForEach(ordered) { t in
+                    VersionRow(t: t, showMoveButtons: true)
+                    if t.id != ordered.last?.id { line }
+                }
+            }
+            .cardChrome(radius: 10)
+            Button("Importar módulo…") {}.buttonStyle(.biblia(.secondary)).disabled(true).help("Próximamente")
+        }
+    }
+
+    /// Con clave guardada solo se puede quitar; sin clave, campo seguro y «Guardar». La clave nunca se muestra.
+    @ViewBuilder private var apiKey: some View {
+        if claude.hasKey {
+            Text("Guardada en el Llavero").foregroundStyle(theme.palette.textSecondary)
+            Button("Quitar") { claude.clearAPIKey() }.buttonStyle(.biblia(.secondary))
+        } else {
+            SecureField(text: $keyField, prompt: Text("")) { Text("Clave API de Anthropic") }
+                .labelsHidden()
+                .textFieldStyle(.plain)
+                .fieldHint("sk-ant-…", visible: keyField.isEmpty)
+                .focused($keyFocused)
+                .padding(.horizontal, 9).frame(minHeight: 30)
+                .fieldChrome(focused: keyFocused)
+                .frame(maxWidth: 220)
+                .accessibilityLabel("Clave API de Anthropic")
+            Button("Guardar") { claude.setAPIKey(keyField); keyField = "" }
+                .buttonStyle(.biblia(.secondary))
+                .disabled(keyField.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+    }
+
+    private var line: some View { Rectangle().fill(theme.palette.border).frame(height: 1) }
+
+    /// Sección: título discreto y tarjeta con las filas.
+    private func group<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SectionLabel(title)
+            VStack(alignment: .leading, spacing: 0) { content() }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .cardChrome(radius: 10)
+        }
+    }
+
+    /// Fila «etiqueta … control». El control conserva su propia etiqueta de accesibilidad.
+    private func row<Control: View>(_ label: String, @ViewBuilder control: () -> Control) -> some View {
+        HStack(spacing: 8) {
+            Text(label).accessibilityHidden(true)
+            Spacer(minLength: 8)
+            control()
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 40)
+    }
+
+    private func toggle(_ label: String, isOn: Binding<Bool>) -> some View {
+        Toggle(label, isOn: isOn).labelsHidden().toggleStyle(.switch).controlSize(.small).tint(theme.palette.accent)
+    }
+
+    private func switchRow(_ label: String, isOn: Binding<Bool>) -> some View {
+        row(label) { toggle(label, isOn: isOn) }
+    }
+
+    private func caption(_ text: String) -> some View {
+        Text(text).font(theme.uiFont(size: 11.5)).foregroundStyle(theme.palette.textMuted)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var preview: some View {
@@ -94,8 +186,9 @@ struct SettingsView: View {
                 .lineSpacing(theme.lineSpacing(latin: true))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(theme.palette.background, in: RoundedRectangle(cornerRadius: 8))
-        .clipped()
+        .padding(12)
+        .background(theme.palette.background)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(theme.palette.border, lineWidth: 1))
     }
 }

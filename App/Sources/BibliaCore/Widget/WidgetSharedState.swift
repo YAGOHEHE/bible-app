@@ -9,8 +9,11 @@ import Foundation
 /// Este fichero es Foundation puro y lo compilan AMBOS objetivos (BibliaCore y la extensión), por lo que
 /// no debe depender de nada específico de la app.
 public struct WidgetSharedState: Codable, Equatable {
-    /// Identificador del App Group. Debe coincidir con los *entitlements* de la app y de la extensión.
-    public static let appGroupID = "group.org.biblia.lector"
+    /// Identificador del App Group, `<equipo>.org.biblia.lector`. Lo escribe `make_app_widgets.sh` en el Info.plist
+    /// de la app y de la extensión, igual que en sus *entitlements*. Con el prefijo del equipo no hace falta perfil de
+    /// aprovisionamiento; con `group.…` macOS 15 pide permiso en cada arranque y la app espera a la respuesta.
+    /// `nil` fuera de la app empaquetada (tests, `swift run`): entonces no se comparte nada.
+    public static let appGroupID = Bundle.main.object(forInfoDictionaryKey: "BibliaAppGroup") as? String
     /// Nombre del fichero dentro del contenedor del grupo.
     public static let fileName = "widget-state.json"
 
@@ -85,8 +88,9 @@ public struct WidgetSharedState: Codable, Equatable {
 public enum WidgetSharedStore {
     /// URL del fichero JSON dentro del contenedor del App Group (o `nil` si el grupo no está disponible).
     public static func fileURL() -> URL? {
-        FileManager.default
-            .containerURL(forSecurityApplicationGroupIdentifier: WidgetSharedState.appGroupID)?
+        guard let group = WidgetSharedState.appGroupID else { return nil }
+        return FileManager.default
+            .containerURL(forSecurityApplicationGroupIdentifier: group)?
             .appendingPathComponent(WidgetSharedState.fileName, isDirectory: false)
     }
 

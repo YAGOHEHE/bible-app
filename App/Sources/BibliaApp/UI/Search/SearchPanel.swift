@@ -1,36 +1,6 @@
 import BibliaCore
 import SwiftUI
 
-/// Selector de la barra lateral: Libros (S02) | Buscar (S05) | Notas.
-struct SidebarModeBar: View {
-    @Environment(AppState.self) private var state
-    @Environment(SearchModel.self) private var search
-
-    private enum Mode { case books, search, notes }
-
-    var body: some View {
-        let mode = Binding<Mode>(
-            get: { search.active ? .search : state.showNotesPanel ? .notes : .books },
-            set: { m in
-                switch m {
-                case .books: search.deactivate(); state.showNotesPanel = false
-                case .search: search.activate()
-                case .notes: search.deactivate(); state.showNotesPanel = true
-                }
-            })
-        Picker("Barra lateral", selection: mode) {
-            Label("Libros", systemImage: "books.vertical").tag(Mode.books)
-            Label("Buscar", systemImage: "magnifyingglass").tag(Mode.search)
-            Label("Notas", systemImage: "square.and.pencil").tag(Mode.notes)
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .padding(.horizontal, 10).padding(.top, 8)
-        .help("Libros, búsqueda (⌘F) o notas")
-        .accessibilityLabel("Modo de la barra lateral")
-    }
-}
-
 /// S05: campo de búsqueda, opciones, historial y resultados agrupados por libro.
 struct SearchPanel: View {
     @Environment(AppState.self) private var state
@@ -41,10 +11,12 @@ struct SearchPanel: View {
     var body: some View {
         @Bindable var m = search
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Buscar · amor/gracia = o", text: $m.query)
+            HStack(spacing: 7) {
+                Image(systemName: "magnifyingglass").foregroundStyle(theme.palette.textMuted)
+                TextField("Buscar", text: $m.query, prompt: Text(""))
                     .textFieldStyle(.plain)
+                    .fieldHint("Buscar · amor/gracia = o", visible: search.query.isEmpty)
+                    .foregroundStyle(theme.palette.textPrimary)
                     .focused($fieldFocused)
                     .onSubmit { search.runNow() }
                     .onKeyPress(.escape) {
@@ -54,16 +26,16 @@ struct SearchPanel: View {
                     .help("Escribe una palabra o frase. Usa «/» para buscar alternativas: amor/gracia. Distingue acentos.")
                     .accessibilityLabel("Buscar en la Biblia")
                 if !search.query.isEmpty {
-                    Button { search.query = ""; fieldFocused = true } label: { Image(systemName: "xmark.circle.fill") }
-                        .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Borrar búsqueda")
+                    Button { search.query = ""; fieldFocused = true } label: { Image(systemName: "xmark") }
+                        .buttonStyle(.plain).foregroundStyle(theme.palette.textMuted).accessibilityLabel("Borrar búsqueda")
                 }
             }
-            .padding(.horizontal, 10).padding(.vertical, 7)
-            .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary.opacity(0.5)))
-            .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 6)
+            .font(theme.uiFont(size: 13))
+            .padding(.horizontal, 9).padding(.vertical, 4).frame(minHeight: 30)
+            .fieldChrome(focused: fieldFocused)
+            .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 8)
 
             options
-            Divider()
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxHeight: .infinity, alignment: .top)
@@ -76,24 +48,49 @@ struct SearchPanel: View {
         .onChange(of: state.book) { _, _ in if search.scope == .book { search.scheduleSearch() } }
     }
 
+    /// Cápsulas-menú de versión y alcance. Si no caben en una línea, el alcance baja (y se recorta si hace falta).
     private var options: some View {
-        @Bindable var m = search
-        return HStack(spacing: 6) {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) { versionMenu.fixedSize(); scopeMenu.fixedSize() }
+            VStack(alignment: .leading, spacing: 6) { versionMenu; scopeMenu }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10).padding(.bottom, 4)
+    }
+
+    private var versionMenu: some View {
+        Menu {
             Picker("Versión", selection: Binding(get: { search.translationId }, set: { search.translationOverride = $0 })) {
                 ForEach(state.translations) { Text($0.id).tag($0.id) }
             }
-            .pickerStyle(.menu).fixedSize().labelsHidden()
-            .help("Versión en la que buscar")
-            Picker("Alcance", selection: $m.scope) {
-                ForEach(SearchScopeChoice.allCases) {
-                    Text($0 == .book ? "Libro actual: \(state.bookName(state.book))" : $0.label).tag($0)
-                }
-            }
-            .pickerStyle(.menu).labelsHidden()
-            .help("Dónde buscar")
-            Spacer(minLength: 0)
+            .pickerStyle(.inline).labelsHidden()
+        } label: {
+            ChipLabel(text: search.translationId, trailingSymbol: "chevron.down")
         }
-        .padding(.horizontal, 10).padding(.bottom, 6)
+        .chipMenu()
+        .help("Versión en la que buscar")
+        .accessibilityLabel("Versión")
+        .accessibilityValue(search.translationId)
+    }
+
+    private var scopeMenu: some View {
+        @Bindable var m = search
+        return Menu {
+            Picker("Alcance", selection: $m.scope) {
+                ForEach(SearchScopeChoice.allCases) { Text(scopeLabel($0)).tag($0) }
+            }
+            .pickerStyle(.inline).labelsHidden()
+        } label: {
+            ChipLabel(text: scopeLabel(search.scope), trailingSymbol: "chevron.down")
+        }
+        .chipMenu()
+        .help("Dónde buscar")
+        .accessibilityLabel("Alcance")
+        .accessibilityValue(scopeLabel(search.scope))
+    }
+
+    private func scopeLabel(_ s: SearchScopeChoice) -> String {
+        s == .book ? "Libro actual: \(state.bookName(state.book))" : s.label
     }
 
     @ViewBuilder private var content: some View {
@@ -101,24 +98,25 @@ struct SearchPanel: View {
         case .idle:
             SearchIdleView()
         case .loading:
-            VStack { Spacer(); ProgressView("Buscando…"); Spacer() }.frame(maxWidth: .infinity)
+            VStack { Spacer(); ProgressView("Buscando…").foregroundStyle(theme.palette.textMuted); Spacer() }.frame(maxWidth: .infinity)
         case .empty:
             VStack(spacing: 0) {
-            ContentUnavailableView("Sin resultados para «\(search.trimmedQuery)»", systemImage: "magnifyingglass",
-                                   description: Text("No hay coincidencias en \(search.translationId). Prueba otra palabra, otra versión o amplía el alcance."))
+            EmptyState(title: "Sin resultados para «\(search.trimmedQuery)»", symbol: "magnifyingglass",
+                       detail: "No hay coincidencias en \(search.translationId). Prueba otra palabra, otra versión o amplía el alcance.")
             if let sg = search.suggestion {
                 VStack(spacing: 6) {
                     Text(sg.message(query: search.trimmedQuery, current: search.translationId))
-                        .font(.callout).multilineTextAlignment(.center)
+                        .font(theme.uiFont(size: 12)).foregroundStyle(theme.palette.textSecondary)
+                        .multilineTextAlignment(.center)
                     Button("Buscar en \(sg.translationId)") { search.applySuggestion() }
+                        .buttonStyle(.biblia(.primary))
                 }
                 .padding(12)
                 .accessibilityElement(children: .contain)
             }
             }
         case .failed(let msg):
-            ContentUnavailableView("La búsqueda ha fallado", systemImage: "exclamationmark.triangle",
-                                   description: Text(msg))
+            EmptyState(title: "La búsqueda ha fallado", symbol: "exclamationmark.triangle", detail: msg)
         case .results:
             SearchResultsList()
         }
@@ -127,34 +125,48 @@ struct SearchPanel: View {
 
 private struct SearchIdleView: View {
     @Environment(SearchModel.self) private var search
+    @Environment(\.theme) private var theme
 
     var body: some View {
         List {
             if search.history.isEmpty {
                 Section {
                     Text("Escribe al menos un carácter. Con «/» buscas alternativas (amor/gracia). La búsqueda distingue acentos pero no mayúsculas.")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(theme.uiFont(size: 12)).foregroundStyle(theme.palette.textMuted)
+                        .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+                        .listRowSeparator(.hidden)
                 }
             } else {
                 Section {
                     ForEach(search.history, id: \.self) { q in
                         Button { search.start(q) } label: {
-                            Label(q, systemImage: "clock.arrow.circlepath").lineLimit(1)
+                            Label {
+                                Text(q).foregroundStyle(theme.palette.textPrimary)
+                            } icon: {
+                                Image(systemName: "clock.arrow.circlepath").foregroundStyle(theme.palette.textMuted)
+                            }
+                            .font(theme.uiFont(size: 13)).lineLimit(1)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Buscar de nuevo \(q)")
+                        .listRowSeparator(.hidden)
                     }
                 } header: {
                     HStack {
-                        Text("Búsquedas recientes")
-                        Spacer()
+                        SectionLabel("Búsquedas recientes").lineLimit(1)
+                        Spacer(minLength: 4)
                         Button("Borrar historial") { search.clearHistory() }
-                            .buttonStyle(.link).font(.caption)
+                            .buttonStyle(.plain)
+                            .font(theme.uiFont(size: 12)).foregroundStyle(theme.palette.accent)
+                            .lineLimit(1)
                     }
+                    .padding(.trailing, 8)      // la lista deja la cabecera a ras del borde; alinea con el campo de búsqueda
+                    .textCase(nil)
                 }
             }
         }
-        .listStyle(.plain)
+        .listStyle(.sidebar)
+        .scrollContentBackground(.hidden)
     }
 }
 
@@ -167,7 +179,8 @@ private struct SearchResultsList: View {
         let groups = search.groups
         VStack(spacing: 0) {
             HStack {
-                Text(summary).font(.caption).foregroundStyle(.secondary)
+                Text(summary).font(theme.uiFont(size: 12)).monospacedDigit()
+                    .foregroundStyle(theme.palette.textMuted)
                     .accessibilityLabel(summary)
                 Spacer()
             }
@@ -179,25 +192,30 @@ private struct SearchResultsList: View {
                             ForEach(g.hits) { h in
                                 ResultRow(hit: h, terms: search.terms, selected: isSelected(h))
                                     .id(h.id)
-                                    .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 6))
+                                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                                     .listRowSeparator(.hidden)
                             }
                         } header: {
                             HStack {
-                                Text(state.bookName(g.book)).fontWeight(.semibold)
-                                Spacer()
+                                SectionLabel(state.bookName(g.book)).lineLimit(1)
+                                Spacer(minLength: 4)
                                 Text("\(g.count)").monospacedDigit()
+                                    .font(theme.uiFont(size: 12)).foregroundStyle(theme.palette.textMuted)
                             }
-                            .font(.caption).foregroundStyle(.secondary)
+                            .textCase(nil)
+                            .padding(.horizontal, 6)
                             .accessibilityElement(children: .combine)
                         }
                     }
                     if search.hasMore {
                         Button("Mostrar más (\(search.hits.count) de \(search.total))") { search.showMore() }
+                            .buttonStyle(.biblia(.secondary))
                             .frame(maxWidth: .infinity)
+                            .listRowSeparator(.hidden)
                     }
                 }
-                .listStyle(.plain)
+                .listStyle(.sidebar)
+                .scrollContentBackground(.hidden)
                 .onChange(of: search.selected) { _, i in
                     if let i, let h = search.hits[safe: i] { withAnimation { proxy.scrollTo(h.id) } }
                 }
@@ -231,16 +249,16 @@ private struct ResultRow: View {
         Button {
             if let i = search.hits.firstIndex(where: { $0.id == hit.id }) { search.open(index: i) }
         } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(ref).font(.system(size: 13, weight: .semibold)).foregroundStyle(theme.palette.textPrimary)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(ref).font(theme.uiFont(size: 13, weight: .semibold)).foregroundStyle(theme.palette.textPrimary)
                 Text(Self.attributed(hit.text, terms: terms, theme: theme))
-                    .font(.system(size: 13)).lineLimit(3)
+                    .font(theme.uiFont(size: 13)).lineLimit(3)
                     .foregroundStyle(theme.palette.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, 6).padding(.vertical, 5)
+            .padding(.horizontal, 9).padding(.vertical, 7)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 6).fill(selected ? theme.palette.selection : Color.clear))
+            .background(RoundedRectangle(cornerRadius: Radius.field).fill(selected ? theme.palette.selection : Color.clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -258,6 +276,13 @@ private struct ResultRow: View {
             }
         }
         return a
+    }
+}
+
+private extension View {
+    /// Un `Menu` que se ve como su etiqueta (la cápsula), sin el borde ni el indicador del sistema.
+    func chipMenu() -> some View {
+        menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
     }
 }
 

@@ -3,11 +3,12 @@ import WidgetKit
 
 struct PlanProgressView: View {
     @Environment(\.widgetFamily) private var envFamily
+    @Environment(\.widgetRenderingMode) private var mode
     @Environment(\.colorScheme) private var scheme
     let entry: ReadingEntry
     var forcedFamily: WidgetFamily? = nil
     private var family: WidgetFamily { forcedFamily ?? envFamily }
-    private var p: Codice { Codice.current(scheme) }
+    private var p: Codice { Codice.current(scheme, mode) }
     private var plan: WidgetSharedState.PlanProgress? { entry.state.plan }
 
     var body: some View {
@@ -27,74 +28,94 @@ struct PlanProgressView: View {
         }
     }
 
-    private var header: some View {
-        HStack(spacing: 5) {
-            Image(systemName: "book.pages.fill").font(.system(size: 10)).foregroundStyle(p.accent)
-            Text("PLAN DE LECTURA").font(.system(size: 9, weight: .semibold)).tracking(0.9)
-                .foregroundStyle(p.inkMuted)
-            Spacer(minLength: 0)
-        }
-    }
-
-    private func ring(_ plan: WidgetSharedState.PlanProgress, size: CGFloat) -> some View {
+    /// Anillo con un segmento por día; en el centro, el día en curso.
+    private func ring(_ plan: WidgetSharedState.PlanProgress, size: CGFloat, number: CGFloat, total: CGFloat) -> some View {
         ZStack {
-            Circle().stroke(p.surface, lineWidth: size * 0.12)
-            Circle().trim(from: 0, to: max(0.001, plan.fraction))
-                .stroke(p.accent, style: StrokeStyle(lineWidth: size * 0.12, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            VStack(spacing: -1) {
-                Text("\(Int(plan.fraction * 100))%").font(.codiceSerif(size * 0.26, weight: .bold))
+            SegmentedRing(total: plan.dayTotal, done: plan.completed, fill: p.progress, track: p.track)
+                .widgetAccentable()
+            VStack(spacing: -2) {
+                Text("\(plan.dayCurrent)")
+                    .font(.codiceSerif(number, weight: .medium))
                     .foregroundStyle(p.ink)
+                Text("de \(plan.dayTotal)")
+                    .font(.system(size: total))
+                    .foregroundStyle(p.mute)
             }
+            .monospacedDigit()
+            .lineLimit(1).minimumScaleFactor(0.6)
+            .padding(.horizontal, size * 0.14)
         }
         .frame(width: size, height: size)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Día \(plan.dayCurrent) de \(plan.dayTotal), \(dias(plan.completed)) completados")
+    }
+
+    private func reference(_ plan: WidgetSharedState.PlanProgress, size: CGFloat) -> some View {
+        Text(plan.todayReference)
+            .font(.codiceSerif(size, weight: .medium))
+            .foregroundStyle(p.ink)
+            .lineLimit(1).minimumScaleFactor(0.6)
     }
 
     private func small(_ plan: WidgetSharedState.PlanProgress) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            header
-            Spacer(minLength: 0)
-            HStack {
-                ring(plan, size: 58)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top) {
+                ring(plan, size: 78, number: 20, total: 9.5)
                 Spacer(minLength: 0)
+                Image(systemName: "checklist")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(p.brass)
+                    .padding(.top, 1)
+                    .widgetAccentable()
+                    .accessibilityHidden(true)
             }
-            Spacer(minLength: 0)
-            Text(plan.title).font(.codiceSerif(12, weight: .semibold)).foregroundStyle(p.ink).lineLimit(1)
-            Text("Día \(plan.dayCurrent) de \(plan.dayTotal)")
-                .font(.system(size: 10)).foregroundStyle(p.inkMuted)
+            Spacer(minLength: 4)
+            reference(plan, size: 17)
+            Text(plan.todayDone ? "Hoy, completada ✓" : "Lectura de hoy")
+                .font(.system(size: 11.5)).foregroundStyle(p.mute)
+                .lineLimit(1).padding(.top, 1)
         }
+        .padding(.horizontal, 16).padding(.vertical, 15)
     }
 
     private func medium(_ plan: WidgetSharedState.PlanProgress) -> some View {
-        HStack(spacing: 14) {
-            ring(plan, size: 74)
-            VStack(alignment: .leading, spacing: 5) {
-                header
-                Text(plan.title).font(.codiceSerif(16, weight: .semibold)).foregroundStyle(p.ink).lineLimit(2)
-                Spacer(minLength: 0)
-                HStack(spacing: 6) {
-                    Image(systemName: plan.todayDone ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(plan.todayDone ? p.accent : p.inkMuted).font(.system(size: 12))
-                    Text("Día \(plan.dayCurrent): \(plan.todayReference)")
-                        .font(.codiceSerif(13)).foregroundStyle(p.inkSecondary).lineLimit(1)
+        HStack(spacing: 20) {
+            ring(plan, size: 124, number: 31, total: 13.5)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(plan.title)
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(p.mute)
+                    .lineLimit(2)
+                Spacer(minLength: 2)
+                Text(plan.todayDone ? "Hoy, completada ✓" : "Hoy")
+                    .font(.system(size: 12)).foregroundStyle(p.mute)
+                reference(plan, size: 24)
+                Spacer(minLength: 2)
+                HStack {
+                    GoLabel(palette: p, title: "Leer")
+                    Spacer(minLength: 4)
+                    Text("\(Int(plan.fraction * 100)) %")
+                        .font(.system(size: 12)).monospacedDigit().foregroundStyle(p.mute)
                 }
-                Text("\(plan.completed) de \(plan.dayTotal) días completados")
-                    .font(.system(size: 10)).foregroundStyle(p.inkMuted)
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.horizontal, 18).padding(.vertical, 16)
     }
 
     private var empty: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            header
-            Spacer(minLength: 0)
-            Text("Sin plan activo").font(.codiceSerif(15, weight: .semibold)).foregroundStyle(p.ink)
-            Text("Crea un plan de lectura con Claude en la app.")
-                .font(.system(size: 11)).foregroundStyle(p.inkSecondary)
-            Spacer(minLength: 0)
-            Text("Crear plan  ›").font(.system(size: 11, weight: .medium)).foregroundStyle(p.accent)
+        VStack(alignment: .leading, spacing: 0) {
+            WidgetHeader(palette: p, symbol: "checklist", title: "Plan de lectura")
+            Spacer(minLength: 4)
+            Text("Sin plan activo").font(.system(size: 15, weight: .semibold)).foregroundStyle(p.ink)
+            Text("Créalo en la app con Claude.")
+                .font(.system(size: 12)).lineSpacing(2).foregroundStyle(p.ink2)
+                .padding(.top, 3)
+            Spacer(minLength: 4)
+            GoLabel(palette: p, title: "Crear plan")
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, family == .systemMedium ? 18 : 16)
+        .padding(.vertical, family == .systemMedium ? 16 : 15)
     }
 }
 
@@ -107,5 +128,6 @@ struct PlanProgressWidget: Widget {
         .configurationDisplayName("Progreso del plan")
         .description("Tu avance en el plan de lectura activo.")
         .supportedFamilies([.systemSmall, .systemMedium])
+        .contentMarginsDisabled()
     }
 }

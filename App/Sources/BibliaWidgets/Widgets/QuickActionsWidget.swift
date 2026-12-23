@@ -3,15 +3,16 @@ import WidgetKit
 
 struct QuickActionsView: View {
     @Environment(\.widgetFamily) private var envFamily
+    @Environment(\.widgetRenderingMode) private var mode
     @Environment(\.colorScheme) private var scheme
     let entry: ReadingEntry
     var forcedFamily: WidgetFamily? = nil
     var renderLinks = true                               // false solo en la previsualización (ImageRenderer no dibuja Link)
     private var family: WidgetFamily { forcedFamily ?? envFamily }
-    private var p: Codice { Codice.current(scheme) }
+    private var p: Codice { Codice.current(scheme, mode) }
+    private var isSmall: Bool { family == .systemSmall }
 
-    private struct Action: Identifiable {
-        let id = UUID()
+    private struct Action {
         let title: String
         let systemImage: String
         let url: URL
@@ -19,41 +20,66 @@ struct QuickActionsView: View {
 
     private var actions: [Action] {
         [
-            Action(title: "Reanudar", systemImage: "book.fill", url: gotoURL(entry.state.lastReference)),
+            Action(title: "Reanudar", systemImage: "book", url: gotoURL(entry.state.lastReference)),
             Action(title: "Buscar", systemImage: "magnifyingglass", url: URL(string: "biblia://search")!),
-            Action(title: "Ir a…", systemImage: "arrow.right.circle", url: URL(string: "biblia://goto")!),
+            Action(title: "Ir a…", systemImage: "arrow.turn.down.right", url: URL(string: "biblia://goto")!),
             Action(title: "Versículo", systemImage: "quote.opening",
                    url: VerseOfDayStore.verse(for: entry.date).url),
         ]
     }
 
     var body: some View {
-        content.containerBackground(for: .widget) { CodiceBackground(palette: p) }
+        VStack(spacing: 8) {
+            ForEach([0, 2], id: \.self) { first in
+                HStack(spacing: 8) {
+                    cell(actions[first])
+                    cell(actions[first + 1])
+                }
+            }
+        }
+        .padding(isSmall ? 11 : 13)
+        .containerBackground(for: .widget) { CodiceBackground(palette: p) }
+        // Si el sistema no admitiera `Link` en el pequeño, pulsar reanuda la lectura.
+        .widgetURL(gotoURL(entry.state.lastReference))
     }
 
-    @ViewBuilder private var content: some View {
-        switch family {
-        case .systemSmall: small
-        default: medium
-        }
+    private func icon(_ a: Action) -> some View {
+        Image(systemName: a.systemImage)
+            .font(.system(size: isSmall ? 15 : 16, weight: .medium))
+            .foregroundStyle(p.accent)
+            .frame(width: isSmall ? 18 : 19, height: 18)
+            .widgetAccentable()
+            .accessibilityHidden(true)
     }
 
-    private func cellBody(_ a: Action) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: a.systemImage)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(p.accent)
-                .frame(width: 20)
-            Text(a.title)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(p.ink)
-                .lineLimit(1).minimumScaleFactor(0.8)
-            Spacer(minLength: 0)
+    private func label(_ a: Action) -> some View {
+        Text(a.title)
+            .font(.system(size: isSmall ? 11.5 : 13.5, weight: .medium))
+            .foregroundStyle(p.ink)
+            .lineLimit(1).minimumScaleFactor(0.8)
+    }
+
+    @ViewBuilder private func cellBody(_ a: Action) -> some View {
+        Group {
+            if isSmall {
+                VStack(alignment: .leading, spacing: 0) {
+                    icon(a)
+                    Spacer(minLength: 2)
+                    label(a)
+                }
+                .padding(.horizontal, 8).padding(.vertical, 9)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            } else {
+                HStack(spacing: 10) {
+                    icon(a)
+                    label(a)
+                }
+                .padding(.horizontal, 14)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            }
         }
-        .padding(.horizontal, 10).padding(.vertical, 9)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 10).fill(p.surface))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(p.hairline, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(p.tile))
+        .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
     }
 
     @ViewBuilder private func cell(_ a: Action) -> some View {
@@ -61,33 +87,6 @@ struct QuickActionsView: View {
             Link(destination: a.url) { cellBody(a) }
         } else {
             cellBody(a)
-        }
-    }
-
-    private var header: some View {
-        HStack(spacing: 5) {
-            CodiceCross(color: p.accent).frame(width: 9, height: 12)
-            Text("BIBLIA").font(.system(size: 9, weight: .semibold)).tracking(1.4).foregroundStyle(p.inkMuted)
-            Spacer(minLength: 0)
-        }
-    }
-
-    private var medium: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            header
-            let cols = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
-            LazyVGrid(columns: cols, spacing: 8) {
-                ForEach(actions) { cell($0) }
-            }
-        }
-    }
-
-    private var small: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            header
-            VStack(spacing: 7) {
-                ForEach(actions.prefix(3)) { cell($0) }
-            }
         }
     }
 }
@@ -101,5 +100,6 @@ struct QuickActionsWidget: Widget {
         .configurationDisplayName("Accesos de Biblia")
         .description("Reanudar, buscar, ir a una referencia y versículo del día.")
         .supportedFamilies([.systemSmall, .systemMedium])
+        .contentMarginsDisabled()
     }
 }

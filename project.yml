@@ -23,7 +23,14 @@ targets:
         excludes:
           - "Info.plist"
           - "BibliaWidgets.entitlements"
+      # Lógica y anillo compartidos con la app (Foundation / SwiftUI puros).
       - path: App/Sources/BibliaCore/Widget/WidgetSharedState.swift
+      - path: App/Sources/BibliaCore/Widget/StreakBands.swift
+      - path: App/Sources/BibliaApp/UI/Theme/SegmentedRing.swift
+      # Literata (OFL), la misma copia que usa la app: queda en Resources/Fonts del .appex.
+      - path: App/Resources/Fonts
+        type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.biblia.lector.widgets

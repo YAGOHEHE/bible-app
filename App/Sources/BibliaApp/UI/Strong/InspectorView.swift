@@ -18,7 +18,8 @@ struct InspectorView: View {
             case .refs: RefsTab()
             }
         }
-        .background(theme.palette.surface)
+        .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)   // ver la barra lateral en RootView
+        .background(theme.palette.background)
         .onChange(of: state.inspectorTab) { old, _ in if old == .note { state.noteEditor.flush() } }
         .task(id: RefsKey(r: state.refsTarget, b: state.refsBook, c: state.refsChapter)) { refsCount = state.crossRefs().count }
     }
@@ -37,7 +38,7 @@ struct InspectorView: View {
                     }
                     .font(theme.uiFont(size: 13, weight: active ? .semibold : .regular))
                     .foregroundStyle(active ? theme.palette.textPrimary : theme.palette.textSecondary)
-                    .padding(.vertical, 9)
+                    .padding(.top, 10).padding(.bottom, 8)
                     .overlay(alignment: .bottom) {
                         Rectangle().fill(active ? theme.palette.accent : Color.clear).frame(height: 2)
                     }

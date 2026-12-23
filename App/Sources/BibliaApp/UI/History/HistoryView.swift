@@ -21,53 +21,65 @@ struct HistoryView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("Historial").font(.headline)
+            HStack(spacing: 8) {
+                Text("Historial").font(theme.uiFont(size: 16, weight: .semibold))
+                    .foregroundStyle(theme.palette.textPrimary).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button("Borrar historial", role: .destructive) { confirmClear = true }.disabled(days.isEmpty)
-                Button("Cerrar") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Borrar historial", role: .destructive) { confirmClear = true }
+                    .buttonStyle(.biblia(.danger)).disabled(days.isEmpty)
+                Button("Cerrar") { dismiss() }
+                    .buttonStyle(.biblia(.secondary)).keyboardShortcut(.cancelAction)
             }
-            .padding(12)
-            Divider()
+            .padding(.horizontal, 16).padding(.vertical, 13)
             if days.isEmpty {
-                ContentUnavailableView("Sin historial", systemImage: "clock",
-                                       description: Text("Los capítulos que leas aparecerán aquí."))
-                    .foregroundStyle(theme.palette.textSecondary)
+                EmptyState(title: "Sin historial", symbol: "clock", detail: "Los capítulos que leas aparecerán aquí.")
             } else {
-                List {
-                    ForEach(days) { day in
-                        Section(day.title) {
-                            ForEach(day.entries) { e in
-                                Button { state.openHistory(e) } label: {
-                                    HStack {
-                                        Text(reference(e)).font(.system(size: 13, weight: .semibold))
-                                            .foregroundStyle(theme.palette.textPrimary)
-                                        Text(e.translationId).font(.system(size: 11, weight: .medium))
-                                            .padding(.horizontal, 6).padding(.vertical, 1)
-                                            .background(theme.palette.surface, in: Capsule())
-                                            .foregroundStyle(theme.palette.textSecondary)
-                                        Spacer()
-                                        Text(e.kind == "page" ? "Pasar página" : "Salto").font(.system(size: 11))
-                                            .foregroundStyle(theme.palette.textMuted)
-                                        Text(time(e)).font(.system(size: 11)).monospacedDigit()
-                                            .foregroundStyle(theme.palette.textMuted)
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 6) {
+                        ForEach(days) { day in
+                            SectionLabel(day.title).padding(.top, day.id == days.first?.id ? 0 : 8)
+                            LazyVStack(spacing: 0) {
+                                ForEach(day.entries) { e in
+                                    if e.id != day.entries.first?.id {
+                                        Rectangle().fill(theme.palette.border).frame(height: 1)
                                     }
-                                    .contentShape(Rectangle())
+                                    row(e)
                                 }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("\(reference(e)), \(e.translationId), \(e.kind == "page" ? "pasar página" : "salto"), \(time(e))")
                             }
+                            .cardChrome(radius: 10)
                         }
                     }
+                    .padding(.horizontal, 16).padding(.bottom, 16)
                 }
             }
         }
         .frame(width: 520, height: 520)
-        .background(theme.palette.background)
+        .background(theme.palette.surface)
         .onAppear { days = state.historyDays() }
         .confirmationDialog("¿Borrar todo el historial?", isPresented: $confirmClear) {
             Button("Borrar historial", role: .destructive) { state.clearHistory(); days = [] }
             Button("Cancelar", role: .cancel) {}
         } message: { Text("Esta acción no se puede deshacer.") }
+    }
+
+    private func row(_ e: HistoryEntry) -> some View {
+        Button { state.openHistory(e) } label: {
+            HStack(spacing: 8) {
+                Text(reference(e)).font(theme.uiFont(size: 13, weight: .semibold))
+                    .foregroundStyle(theme.palette.textPrimary)
+                PillLabel(text: e.translationId)
+                Spacer(minLength: 8)
+                Text(e.kind == "page" ? "Pasar página" : "Salto").font(theme.uiFont(size: 12))
+                    .foregroundStyle(theme.palette.textMuted)
+                Text(time(e)).font(theme.uiFont(size: 12)).monospacedDigit()
+                    .foregroundStyle(theme.palette.textMuted)
+                    .frame(minWidth: 36, alignment: .trailing)
+            }
+            .monospacedDigit()
+            .padding(.horizontal, 12).padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(reference(e)), \(e.translationId), \(e.kind == "page" ? "pasar página" : "salto"), \(time(e))")
     }
 }

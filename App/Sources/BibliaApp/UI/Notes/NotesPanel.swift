@@ -6,13 +6,13 @@ struct NotesPanel: View {
     @Environment(AppState.self) private var state
     @Environment(\.theme) private var theme
     @State private var pendingDelete: AnnotationItem?
+    @FocusState private var searchFocused: Bool
 
     var body: some View {
         let m = state.annotationList
         @Bindable var mm = m
         VStack(spacing: 0) {
             controls(m, $mm.text)
-            Divider().overlay(theme.palette.border)
             if m.items.isEmpty { emptyState(m) } else { list(m) }
         }
         .frame(maxHeight: .infinity, alignment: .top)
@@ -36,13 +36,29 @@ struct NotesPanel: View {
             }
             if m.kind == .highlights {
                 HStack(spacing: 8) {
-                    Text("Color").font(theme.uiFont(size: 11)).foregroundStyle(theme.palette.textSecondary)
+                    Text("Color").font(theme.uiFont(size: 12)).foregroundStyle(theme.palette.textMuted)
                     swatch(nil, m)
                     ForEach(HighlightColor.allCases) { swatch($0, m) }
                     Spacer(minLength: 0)
                 }
             }
-            HStack(spacing: 4) {
+            HStack(spacing: 7) {
+                Image(systemName: "magnifyingglass").foregroundStyle(theme.palette.textMuted)
+                TextField("Buscar en las notas", text: text, prompt: Text(""))
+                    .textFieldStyle(.plain)
+                    .fieldHint("Buscar en las notas", visible: m.text.isEmpty)
+                    .foregroundStyle(theme.palette.textPrimary)
+                    .focused($searchFocused)
+                    .accessibilityLabel("Buscar en el texto de las notas")
+                if !m.text.isEmpty {
+                    Button { m.text = "" } label: { Image(systemName: "xmark") }
+                        .buttonStyle(.plain).foregroundStyle(theme.palette.textMuted).accessibilityLabel("Borrar búsqueda")
+                }
+            }
+            .font(theme.uiFont(size: 13))
+            .padding(.horizontal, 9).padding(.vertical, 4).frame(minHeight: 30)
+            .fieldChrome(focused: searchFocused)
+            HStack(spacing: 8) {
                 Menu {
                     Picker("Libro", selection: Binding(get: { m.book ?? 0 }, set: { m.book = $0 == 0 ? nil : $0 })) {
                         Text("Todos los libros").tag(0)
@@ -51,11 +67,11 @@ struct NotesPanel: View {
                     }
                     .pickerStyle(.inline).labelsHidden()
                 } label: {
-                    Text("\(m.book.map { state.bookName($0) } ?? "Todos los libros") ▾").lineLimit(1)
+                    menuLabel(m.book.map { state.bookName($0) } ?? "Todos los libros")
                 }
                 .help("Filtrar por libro")
                 .accessibilityLabel("Filtrar por libro")
-                Text("·").foregroundStyle(theme.palette.textMuted)
+                Spacer(minLength: 0)
                 Menu {
                     Picker("Orden", selection: Binding(get: { m.sort }, set: { m.sort = $0 })) {
                         Text("Orden bíblico").tag(AnnotationSort.canonical)
@@ -63,41 +79,31 @@ struct NotesPanel: View {
                     }
                     .pickerStyle(.inline).labelsHidden()
                 } label: {
-                    Text("\(m.sort == .canonical ? "Orden bíblico" : "Recientes") ▾").lineLimit(1)
+                    menuLabel(m.sort == .canonical ? "Orden bíblico" : "Recientes")
                 }
                 .help("Ordenar")
                 .accessibilityLabel("Orden de la lista")
-                Spacer(minLength: 0)
             }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden)
-            .font(theme.uiFont(size: 12))
-            .foregroundStyle(theme.palette.textSecondary)
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(theme.palette.textMuted)
-                TextField("Buscar en las notas", text: text)
-                    .textFieldStyle(.plain)
-                    .accessibilityLabel("Buscar en el texto de las notas")
-                if !m.text.isEmpty {
-                    Button { m.text = "" } label: { Image(systemName: "xmark.circle.fill") }
-                        .buttonStyle(.plain).foregroundStyle(theme.palette.textMuted).accessibilityLabel("Borrar búsqueda")
-                }
-            }
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 8).fill(theme.palette.surface))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(theme.palette.border, lineWidth: 1))
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+            .padding(.horizontal, 2)
         }
-        .padding(10)
+        .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 6)
+    }
+
+    private func menuLabel(_ text: String) -> some View {
+        HStack(spacing: 4) {
+            Text(text).lineLimit(1)
+            Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+        }
+        .font(theme.uiFont(size: 12))
+        .foregroundStyle(theme.palette.textSecondary)
+        .contentShape(Rectangle())
     }
 
     private func chip(_ k: AnnotationKindFilter, _ m: AnnotationListModel) -> some View {
         let sel = m.kind == k
         return Button { m.kind = k } label: {
-            Text("\(k.label) \(k.count(m.counts))")
-                .font(theme.uiFont(size: 11, weight: sel ? .semibold : .regular)).lineLimit(1).monospacedDigit()
-                .padding(.horizontal, 9).padding(.vertical, 3)
-                .background(Capsule().fill(sel ? theme.palette.textPrimary : Color.clear))
-                .overlay(Capsule().strokeBorder(sel ? Color.clear : theme.palette.border, lineWidth: 1))
-                .foregroundStyle(sel ? theme.palette.background : theme.palette.textSecondary)
+            ChipLabel(text: "\(k.label) \(k.count(m.counts))", active: sel)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(k.label), \(k.count(m.counts))")
@@ -128,6 +134,14 @@ struct NotesPanel: View {
                 Section {
                     ForEach(group.items) { item in
                         AnnotationRow(item: item)
+                            // Línea fina entre filas del mismo capítulo, como en el diseño.
+                            .overlay(alignment: .top) {
+                                if item.id != group.items.first?.id {
+                                    Rectangle().fill(theme.palette.border).frame(height: 1).accessibilityHidden(true)
+                                }
+                            }
+                            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                            .listRowSeparator(.hidden)
                             .contentShape(Rectangle())
                             .onTapGesture { state.navigate(to: item) }
                             .swipeActions(edge: .trailing) {
@@ -146,11 +160,8 @@ struct NotesPanel: View {
                             }
                     }
                 } header: {
-                    Text("\(state.bookName(group.book)) \(group.chapter)".uppercased())
-                        .font(theme.uiFont(size: 11, weight: .semibold)).tracking(0.8)
-                        .foregroundStyle(theme.palette.textMuted)
-                        .accessibilityLabel("\(state.bookName(group.book)) \(group.chapter)")
-                        .accessibilityAddTraits(.isHeader)
+                    SectionLabel("\(state.bookName(group.book)) \(group.chapter)")
+                        .textCase(nil)
                 }
             }
         }
@@ -177,11 +188,9 @@ struct NotesPanel: View {
             case .bookmarks: (title, desc, symbol) = ("Sin marcadores", "Selecciona un versículo y pulsa Marcador (⌘D).", "bookmark")
             }
         }
-        return VStack(spacing: 8) {
-            ContentUnavailableView(title, systemImage: symbol, description: Text(desc))
-            if m.isFiltered { Button("Quitar filtros") { m.clearFilters() } }
+        return EmptyState(title: title, symbol: symbol, detail: desc) {
+            if m.isFiltered { Button("Quitar filtros") { m.clearFilters() }.buttonStyle(.biblia(.secondary)) }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -195,22 +204,23 @@ private struct AnnotationRow: View {
         let ref = state.referenceLabel(for: item)
         let date = DateText.date(item.updatedAt)
         let title = item.kind == .note ? (item.noteId.flatMap { _ in Self.title(item.body ?? "") }) : nil
-        HStack(alignment: .top, spacing: 8) {
-            icon.frame(width: 18, height: 18).padding(.top, 1)
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .top, spacing: 10) {
+            icon.frame(width: 16, height: 16)
+            VStack(alignment: .leading, spacing: 1) {
                 HStack {
-                    Text(ref).font(.callout.weight(.semibold)).foregroundStyle(theme.palette.textPrimary)
+                    Text(ref).font(theme.uiFont(size: 13, weight: .semibold)).foregroundStyle(theme.palette.textPrimary)
                     Spacer(minLength: 4)
-                    Text(date).font(.caption2).foregroundStyle(theme.palette.textMuted)
+                    Text(date).font(theme.uiFont(size: 11.5)).monospacedDigit().foregroundStyle(theme.palette.textMuted)
                 }
                 if let title, !title.isEmpty {
-                    Text(title).font(.callout).lineLimit(1).foregroundStyle(theme.palette.textPrimary)
+                    Text(title).font(theme.uiFont(size: 13)).lineLimit(1).foregroundStyle(theme.palette.textPrimary)
                 }
-                Text(verse ?? "—").font(.caption).lineLimit(2)
+                Text(verse ?? "—").font(theme.serifFont(size: 12.5)).lineLimit(2)
                     .foregroundStyle(theme.palette.textSecondary)
             }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .task(id: "\(item.id)-\(state.translationId)") {
             verse = state.passageText(book: item.book, chapter: item.chapter, from: item.verseStart, to: max(item.verseStart, item.verseEnd))
         }

@@ -1,7 +1,7 @@
 import AppKit
 import BibliaCore
 
-/// Colores de un tema de lectura «Códice» (valores de replica/design/tokens.json, idénticos a `ThemePalette` de la app SwiftUI).
+/// Colores de un tema de lectura «Códice» (paleta propia de Biblia Clásica; la app SwiftUI adoptó otra en el rediseño de diciembre de 2026).
 public struct ReaderPalette {
     public let isDark: Bool
     public let background, surface, textPrimary, textSecondary, textMuted: NSColor

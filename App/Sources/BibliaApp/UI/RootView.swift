@@ -3,7 +3,7 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(AppState.self) private var state
-    @Environment(SearchModel.self) private var search
+    @Environment(\.theme) private var theme
     @State private var columns: NavigationSplitViewVisibility = .all
 
     var body: some View {
@@ -21,16 +21,27 @@ struct RootView: View {
             NavigationSplitView(columnVisibility: $columns) {
                 VStack(spacing: 0) {
                     SidebarModeBar()
-                    if search.active { SearchPanel() }
-                    else if state.showNotesPanel { NotesPanel() }
-                    else { BookSidebar() }
+                    switch state.sidebarMode {
+                    case .books: BookSidebar()
+                    case .search: SearchPanel()
+                    case .notes: NotesPanel()
+                    case .assistant: AssistantPanel()
+                    case .plans: PlansPanel()
+                    }
                 }
-                .frame(maxHeight: .infinity, alignment: .top)
+                // `minHeight: 0`: al medir el mínimo con un ancho casi nulo, los textos que saltan de línea pedían una
+                // altura enorme y toda la ventana se desbordaba (se veía el lector descolocado y sin este selector).
+                .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
+                .background(theme.palette.surface)
                 .navigationSplitViewColumnWidth(min: 220, ideal: 300, max: 460)
             } detail: {
                 Group { if state.parallelOn { ParallelView() } else { ReaderView() } }
                     .inspector(isPresented: Binding(get: { state.showInspector }, set: { state.showInspector = $0 })) {
                         InspectorView().inspectorColumnWidth(min: 260, ideal: 320, max: 440)
+                    }
+                    // Línea bajo la barra de herramientas con el color del tema (también en oscuro y sepia).
+                    .overlay(alignment: .top) {
+                        Rectangle().fill(theme.palette.border).frame(height: 1).allowsHitTesting(false)
                     }
             }
             .navigationTitle("\(state.bookName(state.book)) \(state.chapter)")
@@ -43,14 +54,18 @@ struct RootView: View {
             // Ventana estrecha (< 720 pt): la barra lateral se oculta sola para dejar sitio al lector; se vuelve a
             // mostrar con su botón o al ensanchar la ventana.
             .background(GeometryReader { g in
-                Color.clear.onChange(of: RootLayout.sidebarVisibility(windowWidth: g.size.width), initial: true) { _, v in
-                    columns = v
-                }
+                Color.clear
+                    .onChange(of: RootLayout.sidebarVisibility(windowWidth: g.size.width), initial: true) { _, v in columns = v }
+                    .onChange(of: RootLayout.compactToolbar(windowWidth: g.size.width), initial: true) { _, v in state.compactToolbar = v }
             })
+            .onChange(of: state.sidebarReveal) { _, _ in columns = .all }
             .overlay(alignment: .top) {
                 if state.showGoto { GotoBar().transition(.opacity) }
             }
             .toolbar { ReaderToolbar() }
+            .modifier(HiddenToolbarTitle())
+            .toolbarBackground(theme.palette.surface, for: .windowToolbar)
+            .toolbarBackground(.visible, for: .windowToolbar)
             .sheet(isPresented: Binding(get: { state.showVersions }, set: { state.showVersions = $0 })) {
                 VersionManagerView()
             }
@@ -61,24 +76,33 @@ struct RootView: View {
     }
 }
 
-/// Etiqueta de los conmutadores de la barra («Paralelo», «Strong»): activo = fondo acento al 12 % y texto acento.
+/// Quita «Juan 3 / Reina-Valera 1909» de la barra: ya lo dicen el botón de referencia y el menú de versión.
+/// El título de la ventana se conserva para el menú Ventana y Mission Control. En macOS 14 no se puede quitar.
+private struct HiddenToolbarTitle: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 15.0, *) { content.toolbar(removing: .title) } else { content }
+    }
+}
+
+/// Etiqueta de los botones de la barra («Paralelo», «Strong», «Aa», inspector): activo = azul sobre `selection`.
 struct ToolbarToggleLabel: View {
     @Environment(\.theme) private var theme
-    let icon: String?
-    let glyph: String?
-    let title: String
+    var icon: String? = nil
+    var glyph: String? = nil
+    var title: String? = nil
     let active: Bool
 
     var body: some View {
         HStack(spacing: 5) {
-            if let icon { Image(systemName: icon).font(.system(size: 12)) }
-            if let glyph { Text(glyph).font(theme.serifFont(size: 14, weight: .medium)) }
-            Text(title).font(theme.uiFont(size: 12, weight: .medium))
+            if let icon { Image(systemName: icon).font(.system(size: 13)) }
+            if let glyph { Text(glyph).font(theme.serifFont(size: 16, weight: .medium)) }
+            if let title { Text(title).font(theme.uiFont(size: 12.5, weight: .medium)) }
         }
         .foregroundStyle(active ? theme.palette.accent : theme.palette.textSecondary)
-        .padding(.horizontal, 9).padding(.vertical, 4)
-        .background(RoundedRectangle(cornerRadius: 6).fill(active ? theme.palette.accent.opacity(0.12) : Color.clear))
-        .contentShape(RoundedRectangle(cornerRadius: 6))
+        .padding(.horizontal, 7)
+        .frame(minWidth: 28, minHeight: 28)
+        .background(RoundedRectangle(cornerRadius: Radius.control).fill(active ? theme.palette.selection : Color.clear))
+        .contentShape(RoundedRectangle(cornerRadius: Radius.control))
     }
 }
 
@@ -93,13 +117,15 @@ struct ReferenceButton: View {
                 Text("\(state.bookName(state.book)) \(state.chapter)")
                     .font(theme.uiFont(size: 13, weight: .semibold))
                     .foregroundStyle(theme.palette.textPrimary).lineLimit(1)
-                Spacer(minLength: 6)
-                Text("⌘L").font(theme.uiFont(size: 11)).foregroundStyle(theme.palette.textMuted)
+                if !state.compactToolbar {
+                    Spacer(minLength: 6)
+                    Text("⌘L").font(theme.uiFont(size: 11)).foregroundStyle(theme.palette.textMuted)
+                }
             }
-            .padding(.horizontal, 10).padding(.vertical, 4)
-            .frame(minWidth: 120, idealWidth: 170, maxWidth: 200)
-            .background(RoundedRectangle(cornerRadius: 7).fill(theme.palette.surface))
-            .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(theme.palette.border, lineWidth: 1))
+            .padding(.horizontal, 10)
+            .frame(minWidth: state.compactToolbar ? 96 : 128, idealWidth: state.compactToolbar ? nil : 170, maxWidth: state.compactToolbar ? 150 : 200, minHeight: 28)
+            .background(RoundedRectangle(cornerRadius: Radius.field).fill(theme.palette.card))
+            .overlay(RoundedRectangle(cornerRadius: Radius.field).strokeBorder(theme.palette.border, lineWidth: 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -117,43 +143,42 @@ struct AaButton: View {
     var body: some View {
         @Bindable var s = settings
         Button { open.toggle() } label: {
-            Text("Aa").font(theme.uiFont(size: 13, weight: .semibold))
-                .foregroundStyle(open ? theme.palette.accent : theme.palette.textSecondary)
-                .padding(.horizontal, 6).padding(.vertical, 3)
+            ToolbarToggleLabel(title: "Aa", active: open)
         }
         .buttonStyle(.plain)
         .help("Apariencia: tema y tamaño de letra")
         .accessibilityLabel("Apariencia y tamaño de letra")
         .popover(isPresented: $open, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Tema").font(theme.uiFont(size: 11, weight: .semibold)).foregroundStyle(theme.palette.textMuted)
-                Picker("Tema", selection: $s.themeChoice) {
-                    ForEach(ThemeChoice.allCases) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.segmented).labelsHidden()
-                .accessibilityLabel("Tema de la aplicación")
-                Text("Tamaño").font(theme.uiFont(size: 11, weight: .semibold)).foregroundStyle(theme.palette.textMuted)
-                HStack(spacing: 12) {
-                    Button { settings.stepFont(-1) } label: { Image(systemName: "minus").frame(width: 26, height: 22) }
+            VStack(alignment: .leading, spacing: 7) {
+                SectionLabel("Tema")
+                SegmentedChoice(options: ThemeChoice.allCases.map { (value: $0, label: $0.label) },
+                                selection: $s.themeChoice)
+                    .accessibilityLabel("Tema de la aplicación")
+                SectionLabel("Tamaño").padding(.top, 7)
+                HStack(spacing: 14) {
+                    Button { settings.stepFont(-1) } label: { Image(systemName: "minus").frame(width: 16, height: 16) }
                         .disabled(settings.fontScale <= FontScale.min + 0.001)
                         .help("Reducir tamaño (⌘−)").accessibilityLabel("Reducir tamaño de letra")
                     Text("\(Int((settings.fontScale * 100).rounded())) %")
-                        .font(theme.uiFont(size: 13, weight: .medium)).monospacedDigit()
+                        .font(theme.uiFont(size: 13, weight: .semibold)).monospacedDigit()
+                        .foregroundStyle(theme.palette.textPrimary)
                         .frame(minWidth: 52)
                         .accessibilityLabel("Tamaño de letra \(Int((settings.fontScale * 100).rounded())) por ciento")
-                    Button { settings.stepFont(1) } label: { Image(systemName: "plus").frame(width: 26, height: 22) }
+                    Button { settings.stepFont(1) } label: { Image(systemName: "plus").frame(width: 16, height: 16) }
                         .disabled(settings.fontScale >= FontScale.max - 0.001)
                         .help("Aumentar tamaño (⌘+)").accessibilityLabel("Aumentar tamaño de letra")
                 }
+                .buttonStyle(.biblia(.secondary))
                 .frame(maxWidth: .infinity)
             }
-            .padding(16).frame(width: 280)
+            .padding(16).frame(width: 300)
+            .background(theme.palette.card)
         }
     }
 }
 
 /// Barra de herramientas «Códice». Historial (⌘Y) y Versiones (⌥⌘V) viven en el menú «Leer» (ReaderCommands).
-/// El menú «Glosas» (modo intercalado) va junto al segmentado «Columnas | Intercalado».
+/// «Columnas | Intercalado» y el menú «Glosas» van en la franja superior de la vista paralela.
 struct ReaderToolbar: ToolbarContent {
     @Environment(AppState.self) private var state
     @Environment(\.theme) private var theme
@@ -169,7 +194,7 @@ struct ReaderToolbar: ToolbarContent {
                 .disabled(!state.canGoNext)
                 .accessibilityLabel(state.nextPosition.map { "Siguiente, \(state.bookName($0.book)) \($0.chapter)" } ?? "Siguiente")
         }
-        ToolbarItem(placement: .principal) {
+        ToolbarItem(placement: .navigation) {   // junto a las flechas
             HStack(spacing: 8) {
                 ReferenceButton()
                 Menu {
@@ -179,31 +204,24 @@ struct ReaderToolbar: ToolbarContent {
                     .pickerStyle(.inline).labelsHidden()
                 } label: {
                     Text(state.translationId).font(theme.uiFont(size: 13, weight: .semibold))
-                        .foregroundStyle(theme.palette.accent)
+                        .foregroundStyle(theme.palette.textPrimary)
                 }
                 .menuStyle(.borderlessButton).fixedSize()
+                .tint(theme.palette.textPrimary)
                 .help("Versión de la Biblia")
                 .accessibilityLabel("Versión de la Biblia, \(state.translationId)")
             }
         }
         ToolbarItemGroup(placement: .primaryAction) {
+            Spacer()   // sin título ni elemento central, es lo que lleva estos botones al borde derecho
             Button { state.toggleParallel() } label: {
-                ToolbarToggleLabel(icon: "rectangle.split.2x1", glyph: nil, title: "Paralelo", active: state.parallelOn)
+                ToolbarToggleLabel(icon: "rectangle.split.2x1", title: state.compactToolbar ? nil : "Paralelo", active: state.parallelOn)
             }
             .buttonStyle(.plain)
             .help("Vista paralela (⌘\\)")
             .accessibilityLabel("Vista paralela, \(state.parallelOn ? "activada" : "desactivada")")
-            if state.parallelOn {
-                Picker("Disposición", selection: Binding(get: { state.parallelLayout }, set: { state.setParallelLayout($0) })) {
-                    ForEach(ParallelLayout.allCases) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
-                .help("Columnas o intercalado")
-                .accessibilityLabel("Disposición de la vista paralela")
-                if state.parallelLayout == .interleaved { GlossMenu() }
-            }
             Button { state.toggleStrongMode() } label: {
-                ToolbarToggleLabel(icon: nil, glyph: "α", title: "Strong", active: state.strongMode && state.strongAvailable)
+                ToolbarToggleLabel(glyph: "α", title: state.compactToolbar ? nil : "Strong", active: state.strongMode && state.strongAvailable)
             }
             .buttonStyle(.plain)
             .disabled(!state.strongAvailable)
@@ -211,7 +229,10 @@ struct ReaderToolbar: ToolbarContent {
             .help(state.strongAvailable ? "Modo Strong (⌥⌘S)" : "Esta versión no tiene números Strong")
             .accessibilityLabel("Modo Strong, \(state.strongMode && state.strongAvailable ? "activado" : "desactivado")")
             AaButton()
-            Button { state.toggleInspector() } label: { Image(systemName: "sidebar.right") }
+            Button { state.toggleInspector() } label: {
+                ToolbarToggleLabel(icon: "sidebar.right", active: state.showInspector)
+            }
+            .buttonStyle(.plain)
                 .help("Inspector Strong (⌘I)").accessibilityLabel("Panel lateral: Strong, nota y referencias")
         }
     }
@@ -219,6 +240,9 @@ struct ReaderToolbar: ToolbarContent {
 
 enum RootLayout {
     static let autoHideSidebarBelow: CGFloat = 720
+    /// Por debajo, «Paralelo» y «Strong» muestran solo el icono; con rótulo, la barra mandaba botones al menú «»».
+    static let compactToolbarBelow: CGFloat = 940
+    static func compactToolbar(windowWidth: CGFloat) -> Bool { windowWidth < compactToolbarBelow }
     static func sidebarVisibility(windowWidth: CGFloat) -> NavigationSplitViewVisibility {
         windowWidth < autoHideSidebarBelow ? .detailOnly : .all
     }

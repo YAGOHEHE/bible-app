@@ -31,12 +31,13 @@ struct VerseProvider: TimelineProvider {
 
 struct VerseOfDayView: View {
     @Environment(\.widgetFamily) private var envFamily
+    @Environment(\.widgetRenderingMode) private var mode
     @Environment(\.colorScheme) private var scheme
     let entry: VerseEntry
     var forcedFamily: WidgetFamily? = nil                 // solo para previsualización; nil en el widget real
     private var family: WidgetFamily { forcedFamily ?? envFamily }
 
-    private var p: Codice { Codice.current(scheme) }
+    private var p: Codice { Codice.current(scheme, mode) }
 
     var body: some View {
         content
@@ -52,68 +53,69 @@ struct VerseOfDayView: View {
         }
     }
 
-    private var header: some View {
-        HStack(spacing: 5) {
-            CodiceCross(color: p.accent).frame(width: 9, height: 12)
-            Text("VERSÍCULO DEL DÍA")
-                .font(.system(size: 9, weight: .semibold)).tracking(1.1)
-                .foregroundStyle(p.inkMuted)
-            Spacer(minLength: 0)
-        }
+    private func header(date: Bool = false) -> some View {
+        WidgetHeader(palette: p, symbol: "quote.opening", title: "Versículo del día",
+                     trailing: date ? shortDate : nil)
     }
 
-    private var reference: some View {
+    private var shortDate: String {
+        let months = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+        let c = Calendar.current.dateComponents([.day, .month], from: entry.date)
+        return "\(c.day ?? 1) \(months[((c.month ?? 1) - 1) % 12])"
+    }
+
+    private func verseText(_ size: CGFloat, lineHeight: CGFloat) -> some View {
+        Text(entry.verse.text)
+            .font(.codiceSerif(size))
+            .foregroundStyle(p.ink)
+            .codiceLineHeight(lineHeight, size: size)
+            .minimumScaleFactor(0.5)                      // los versículos largos encogen antes de cortarse
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .layoutPriority(1)
+    }
+
+    private func reference(_ size: CGFloat) -> some View {
         Text(entry.verse.ref)
-            .font(.codiceSerif(13, weight: .semibold))
-            .foregroundStyle(p.accent)
+            .font(.system(size: size, weight: .semibold))
+            .foregroundStyle(p.brass)
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .widgetAccentable()
     }
 
     private var small: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            header
-            Text(entry.verse.text)
-                .font(.codiceSerif(13))
-                .foregroundStyle(p.ink)
-                .lineSpacing(1.5)
-                .minimumScaleFactor(0.7)
-            Spacer(minLength: 2)
-            reference
+        VStack(alignment: .leading, spacing: 0) {
+            header()
+            verseText(15, lineHeight: 1.38).padding(.top, 9)
+            Spacer(minLength: 6)
+            reference(12.5)
         }
+        .padding(.horizontal, 16).padding(.vertical, 15)
     }
 
     private var medium: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            header
-            Text(entry.verse.text)
-                .font(.codiceSerif(16))
-                .foregroundStyle(p.ink)
-                .lineSpacing(2.5)
-                .minimumScaleFactor(0.75)
-            Spacer(minLength: 2)
-            reference
+        VStack(alignment: .leading, spacing: 0) {
+            header()
+            Spacer(minLength: 6)
+            verseText(20, lineHeight: 1.36)
+            Spacer(minLength: 6)
+            reference(13)
         }
+        .padding(.horizontal, 18).padding(.vertical, 16)
     }
 
     private var large: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            header
-            Spacer(minLength: 0)
-            Text("“")
-                .font(.codiceSerif(44, weight: .bold))
-                .foregroundStyle(p.accent.opacity(0.35))
-                .frame(height: 20, alignment: .top)
-            Text(entry.verse.text)
-                .font(.codiceSerif(21))
-                .foregroundStyle(p.ink)
-                .lineSpacing(5)
-                .minimumScaleFactor(0.7)
-            Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: 0) {
+            header(date: true)
+            Spacer(minLength: 10)
+            verseText(33, lineHeight: 1.28).tracking(-0.4)
+            Spacer(minLength: 10)
             HStack {
-                Rectangle().fill(p.accent).frame(width: 22, height: 2)
-                reference.font(.codiceSerif(15, weight: .semibold))
-                Spacer()
+                reference(15)
+                Spacer(minLength: 8)
+                GoLabel(palette: p, title: "Abrir")
             }
         }
+        .padding(.horizontal, 22).padding(.vertical, 20)
     }
 }
 
@@ -126,5 +128,6 @@ struct VerseOfDayWidget: Widget {
         .configurationDisplayName("Versículo del día")
         .description("Un versículo que cambia cada día. Pulsa para abrirlo en Biblia.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .contentMarginsDisabled()                         // los márgenes del diseño los pone cada vista
     }
 }

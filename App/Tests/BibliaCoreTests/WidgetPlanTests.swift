@@ -151,3 +151,25 @@ private func newUser() throws -> UserStore {
         #expect(try u.activePlanWidgetProgress() == nil)
     }
 }
+
+// MARK: - Estado compartido con los widgets
+
+@Suite struct WidgetStateTests {
+    @Test func makeStateSummarisesTheHistory() throws {
+        let user = try UserStore(path: NSTemporaryDirectory() + "ws-\(UUID().uuidString).sqlite")
+        let now = Date()
+        try user.addHistory(translationId: "RV1909", ref: BibleRef(book: 43, chapter: 3, verseFrom: nil, verseTo: nil), kind: "jump")
+        let s = WidgetSync.makeState(user: user, translationId: "RV1909", book: 43, chapter: 3,
+                                     referenceLabel: "Juan 3", snippet: String(repeating: "a", count: 500), now: now)
+        #expect(s.lastReference == "Juan 3" && s.lastTranslation == "RV1909")
+        #expect(s.readToday && s.streakDays == 1 && s.totalDays == 1)
+        #expect(s.monthDays == [Calendar.current.component(.day, from: now)])
+        #expect(s.lastSnippet.count == 160 && s.plan == nil)
+    }
+
+    /// Fuera de la app empaquetada no hay App Group: los tests nunca tocan los datos de los widgets instalados.
+    @Test func nothingIsSharedOutsideThePackagedApp() {
+        #expect(WidgetSharedState.appGroupID == nil)
+        #expect(WidgetSharedStore.fileURL() == nil)
+    }
+}

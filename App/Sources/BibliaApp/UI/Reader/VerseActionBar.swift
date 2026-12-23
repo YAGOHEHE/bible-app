@@ -28,6 +28,7 @@ enum VerseBarMetrics {
 struct VerseActionBar: View {
     @Environment(AppState.self) private var state
     @Environment(\.theme) private var theme
+    @Environment(\.colorScheme) private var scheme
     /// `nil` = la selección actual.
     var scope: Set<Int>?
     @State private var width: CGFloat = 800
@@ -81,19 +82,22 @@ struct VerseActionBar: View {
             HStack(spacing: VerseBarMetrics.spacing) {
                 ForEach(actions) { a in ActionButton(action: a, scope: scope, compact: compact) }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Divider().overlay(theme.palette.border)
+            Rectangle().fill(theme.palette.border).frame(height: 1).accessibilityHidden(true)
             ViewThatFits(in: .horizontal) {
                 swatchRow(true)
                 swatchRow(false)
             }
         }
         .padding(.horizontal, VerseBarMetrics.innerPadding).padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: VerseBarMetrics.corner).fill(theme.palette.surface))
+        .frame(maxWidth: 620)
+        .background {
+            RoundedRectangle(cornerRadius: VerseBarMetrics.corner).fill(theme.palette.card)
+                .shadow(color: .black.opacity(scheme == .dark ? 0.5 : 0.14), radius: 15, x: 0, y: 8)
+        }
         .overlay(RoundedRectangle(cornerRadius: VerseBarMetrics.corner).strokeBorder(theme.palette.border, lineWidth: 1))
-        .shadow(color: .black.opacity(0.16), radius: 32, x: 0, y: 12)
         .padding(.horizontal, VerseBarMetrics.outerMargin).padding(.top, 6).padding(.bottom, 12)
         .frame(maxWidth: .infinity)
+        .background(theme.palette.background)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onExitCommand { state.actionBarVisible = false }
         .accessibilityElement(children: .contain)
@@ -148,8 +152,10 @@ private struct ActionButton: View {
                         .foregroundStyle(theme.palette.textSecondary)
                 }
             }
-            .frame(width: compact ? VerseBarMetrics.compactWidth : VerseBarMetrics.buttonWidth,
-                   height: compact ? VerseBarMetrics.compactHeight : VerseBarMetrics.buttonHeight)
+            // El ancho de `VerseBarMetrics` es el mínimo; las acciones se reparten la fila.
+            .frame(minWidth: compact ? VerseBarMetrics.compactWidth : VerseBarMetrics.buttonWidth,
+                   maxWidth: .infinity)
+            .frame(height: compact ? VerseBarMetrics.compactHeight : VerseBarMetrics.buttonHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

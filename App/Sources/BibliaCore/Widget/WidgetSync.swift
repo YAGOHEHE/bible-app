@@ -5,10 +5,19 @@ import Foundation
 /// WidgetKit no existe). La app moderna recarga las *timelines* por su cuenta tras llamar aquí.
 public enum WidgetSync {
 
-    /// Construye y guarda el estado compartido.
-    /// - Returns: el estado guardado (útil para recargar timelines solo si cambió), o `nil` si no se pudo escribir.
-    @discardableResult
-    public static func update(user: UserStore?,
+    /// Cola en serie para el fichero compartido: abrirlo puede quedarse esperando a macOS y no debe frenar la app.
+    private static let queue = DispatchQueue(label: "org.biblia.lector.widget-sync", qos: .utility)
+
+    /// Guarda el estado en segundo plano y llama a `onChange` (fuera del hilo principal) solo si cambió algo más que la hora.
+    public static func publish(_ state: WidgetSharedState, onChange: @escaping @Sendable () -> Void) {
+        queue.async {
+            if let prev = WidgetSharedStore.load(), prev.equalsIgnoringTimestamp(state) { return }
+            if WidgetSharedStore.save(state) { onChange() }
+        }
+    }
+
+    /// Construye el estado compartido (no lo guarda).
+    public static func makeState(user: UserStore?,
                               translationId: String,
                               book: Int,
                               chapter: Int,
@@ -16,7 +25,7 @@ public enum WidgetSync {
                               snippet: String,
                               plan: WidgetSharedState.PlanProgress? = nil,
                               now: Date = Date(),
-                              calendar: Calendar = .current) -> WidgetSharedState? {
+                              calendar: Calendar = .current) -> WidgetSharedState {
         let history = (try? user?.recentHistory(limit: 600)) ?? []
         let (streak, readToday, last7, total) = streakInfo(history: history, now: now, calendar: calendar)
 
@@ -31,7 +40,7 @@ public enum WidgetSync {
         // El llamador (la app) calcula el progreso del plan activo en cada sync; nil = sin plan activo.
         let planState = plan
 
-        let state = WidgetSharedState(
+        return WidgetSharedState(
             lastBook: book,
             lastChapter: chapter,
             lastReference: referenceLabel,
@@ -46,10 +55,6 @@ public enum WidgetSync {
             monthDays: monthDays,
             plan: planState,
             updatedAt: now)
-
-        // No reescribir si nada cambió salvo la hora (evita recargas innecesarias de widgets).
-        if let prev = WidgetSharedStore.load(), prev.equalsIgnoringTimestamp(state) { return nil }
-        return WidgetSharedStore.save(state) ? state : nil
     }
 
     /// Racha de días consecutivos (hasta hoy o ayer), si se leyó hoy, actividad de los últimos 7 días y total de días.

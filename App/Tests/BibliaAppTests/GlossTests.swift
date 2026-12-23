@@ -109,8 +109,4 @@ private func dv(_ n: Int, _ end: Int? = nil, _ text: String = "t") -> DisplayVer
         #expect(!ParallelMetrics.isStacked(availableWidth: 1200, columns: 3, layout: .columns))
         #expect(ParallelMetrics.isStacked(availableWidth: 700, columns: 3, layout: .columns))   // cae a apilado (estilo glosas)
     }
-
-    @Test func versionAccentsReadableAsText() {
-        for p in [ThemePalette.light, .dark, .sepia] { #expect(p.versionAccent.count == 3) }
-    }
 }
