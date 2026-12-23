@@ -28,6 +28,7 @@ if ! otool -l "$X86_THIN" | grep -q "@executable_path/../Frameworks"; then
 fi
 lipo -create "$X86_THIN" "$ARM_BIN/$EXE" -output "$EXEPATH"
 rm -f "$X86_THIN"
+"$ROOT/scripts/strip_paths.sh" "$EXEPATH"
 
 cp "$ROOT/App/Icon/Biblia.icns" "$APP/Contents/Resources/Biblia.icns"
 

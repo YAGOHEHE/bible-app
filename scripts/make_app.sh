@@ -12,6 +12,7 @@ BIN_DIR="$(swift build -c release --show-bin-path)"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/BibliaApp" "$APP/Contents/MacOS/Biblia"
+"$ROOT/scripts/strip_paths.sh" "$APP/Contents/MacOS/Biblia"
 cp "$ROOT/App/Icon/Biblia.icns" "$APP/Contents/Resources/Biblia.icns"
 # Paquete de recursos de SwiftPM (contiene Resources/bible.sqlite). BibleDatabase lo busca en Contents/Resources.
 cp -R "$BIN_DIR/BibliaApp_BibliaCore.bundle" "$APP/Contents/Resources/"
