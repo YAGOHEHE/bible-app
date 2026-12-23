@@ -17,6 +17,8 @@ cp "$ROOT/App/Icon/Biblia.icns" "$APP/Contents/Resources/Biblia.icns"
 cp -R "$BIN_DIR/BibliaApp_BibliaCore.bundle" "$APP/Contents/Resources/"
 # GRDB aporta su propio bundle (PrivacyInfo); se copia si existe.
 [ -d "$BIN_DIR/GRDB_GRDB.bundle" ] && cp -R "$BIN_DIR/GRDB_GRDB.bundle" "$APP/Contents/Resources/"
+# La licencia MIT de GRDB pide que su texto acompañe a cada copia distribuida.
+cp .build/checkouts/GRDB.swift/LICENSE "$APP/Contents/Resources/GRDB-LICENSE.txt"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

@@ -35,6 +35,8 @@ cp "$ROOT/App/Icon/Biblia.icns" "$APP/Contents/Resources/Biblia.icns"
 BUNDLE="BibliaApp_BibliaCore.bundle"
 cp -RL "$X86_BIN/$BUNDLE" "$APP/Contents/Resources/$BUNDLE"
 [ -d "$X86_BIN/GRDB_GRDB.bundle" ] && cp -RL "$X86_BIN/GRDB_GRDB.bundle" "$APP/Contents/Resources/" || true
+# La licencia MIT de GRDB pide que su texto acompañe a cada copia distribuida.
+cp "$ROOT/App/.build/checkouts/GRDB.swift/LICENSE" "$APP/Contents/Resources/GRDB-LICENSE.txt"
 test -s "$APP/Contents/Resources/$BUNDLE/Resources/bible.sqlite"
 [ ! -L "$APP/Contents/Resources/$BUNDLE/Resources/bible.sqlite" ]
 
