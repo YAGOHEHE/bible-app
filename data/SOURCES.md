@@ -53,7 +53,7 @@ Notes
 
 ## Book names
 
-Names and abbreviations are factual data (English, Spanish, Chinese); the Chinese and Spanish names were taken from the project's own book table in `/Users/jiaheqiu/mcp/jingdu-bible-mcp/server.py` (not from any copyrighted Bible data), abbreviations chosen as common standard forms.
+Names and abbreviations are factual data (English, Spanish, Chinese); the Chinese and Spanish names were taken from the project's own book table in `jingdu-bible-mcp/server.py`, a separate local tool that is not in this repository (not from any copyrighted Bible data), abbreviations chosen as common standard forms.
 
 ## Estructura del texto (tabla `layout`, schema_version 2)
 
