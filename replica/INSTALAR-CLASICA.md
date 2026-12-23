@@ -14,7 +14,7 @@ Las dos apps comparten estas funciones: lectura, ocho versiones, vista paralela 
 Menú  (manzana, arriba a la izquierda) -> **Acerca de este Mac**. Verás «macOS High Sierra 10.13», «Mojave 10.14», «Catalina 10.15», «Big Sur 11», «Sonoma 14», etc.
 
 ## Instalación
-1. Descarga `Biblia-Clasica-1.3.0.dmg` y haz doble clic para abrirlo.
+1. Descarga `Biblia-Clasica-1.3.1.dmg` y haz doble clic para abrirlo.
 2. Arrastra **Biblia Clásica** a la carpeta **Aplicaciones**.
 3. **Primera apertura (solo una vez)**. La app no está notarizada y macOS la bloquea:
    - **macOS 15 o posterior**: intenta abrirla y cierra el aviso sin moverla a la Papelera. Ve a **Ajustes del Sistema -> Privacidad y seguridad**, pulsa **Abrir igualmente** y escribe la contraseña del Mac.
@@ -47,7 +47,7 @@ Arrastra **Biblia Clásica** de Aplicaciones a la Papelera. Para borrar también
 - Ajustes: preferencias `org.biblia.clasica`.
 - No se comparten con la app «Biblia» (que usa `~/Library/Application Support/Biblia/`). Para copiar tus notas de una a otra no hay importación automática.
 
-## Diferencias respecto a Biblia 1.3.0
+## Diferencias respecto a Biblia 1.3.1
 - Interfaz AppKit clásica (no SwiftUI) con el diseño «Códice» (colores, letra Literata, columna de 640 pt, barra de herramientas con referencia ⌘L, Paralelo, Strong y Aa). Historial (⌘Y) y Versiones (⌥⌘V) están en los menús. No tiene planes de lectura, asistente ni widgets.
 - En la vista paralela en columnas, los números de versículo van dentro de cada columna (en Biblia comparten un margen común) y los resaltados se pintan por columna.
 - **Tema oscuro**: en macOS 10.14 o posterior sigue la apariencia oscura del sistema; en **10.13** no existe modo oscuro del sistema, por lo que la app dibuja su propio tema oscuro (se elige en el menú Ver -> Tema).
@@ -67,7 +67,7 @@ Arrastra **Biblia Clásica** de Aplicaciones a la Papelera. Para borrar también
 - 阅读、对照、搜索、Strong 和笔记功能两者都有；1.3 的新设计、读经计划和助手只在 Biblia 中。可同时安装，**数据各自独立**。
 
 ### 安装
-1. 打开 `Biblia-Clasica-1.3.0.dmg`，把 **Biblia Clásica** 拖到「应用程序」。
+1. 打开 `Biblia-Clasica-1.3.1.dmg`，把 **Biblia Clásica** 拖到「应用程序」。
 2. 第一次打开（应用未经公证，会被拦截）：
    - **macOS 15 及以后**：先打开一次，关掉提示（不要移到废纸篓），再到「系统设置」->「隐私与安全性」，点「仍要打开」（Abrir igualmente），并输入 Mac 密码。
    - **macOS 14 及以前**：在「应用程序」里右键（或 Control+点击）Biblia Clásica -> 打开 -> 打开。

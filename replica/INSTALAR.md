@@ -4,7 +4,7 @@ Biblia es gratuita. Necesita **macOS 14 (Sonoma) o posterior** y un Mac con **ch
 
 ## Instalación
 
-1. Descarga `Biblia-1.3.0.dmg` de la [página de la última versión](https://github.com/YAGOHEHE/bible-app/releases/latest) y ábrelo.
+1. Descarga `Biblia-1.3.1.dmg` de la [página de la última versión](https://github.com/YAGOHEHE/bible-app/releases/latest) y ábrelo.
 2. Arrastra **Biblia** a la carpeta **Aplicaciones**.
 3. Ábrela desde Aplicaciones.
 
@@ -66,7 +66,7 @@ Arrastra Biblia de Aplicaciones a la Papelera. Para borrar también los datos, e
 
 需要 macOS 14 或更高版本，以及 Apple 芯片（M1 及以后）。Intel 芯片的 Mac 请用 [Biblia Clásica](INSTALAR-CLASICA.md)。
 
-1. 打开 `Biblia-1.3.0.dmg`，把 Biblia 拖到「应用程序」。
+1. 打开 `Biblia-1.3.1.dmg`，把 Biblia 拖到「应用程序」。
 2. 第一次打开（macOS 15 及以后）：先打开一次，关掉提示（不要移到废纸篓），再到「系统设置」→「隐私与安全性」，找到 Biblia，点「仍要打开」，并输入 Mac 密码。
 3. 第一次打开（macOS 14）：右键（或按住 Control 点击）Biblia → 打开 → 打开。
 4. 更新：下载新版 DMG，替换旧版，数据会保留。

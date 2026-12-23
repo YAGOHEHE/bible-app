@@ -12,9 +12,9 @@ Descarga desde la [página de la última versión](https://github.com/YAGOHEHE/b
 
 | Tu Mac | Archivo |
 |---|---|
-| Chip Apple (M1 o posterior) con macOS 14 (Sonoma) o posterior | `Biblia-1.3.0.dmg` |
-| Procesador Intel, con macOS 10.13 o posterior | `Biblia-Clasica-1.3.0.dmg` |
-| macOS 10.13 a 13, con cualquier procesador | `Biblia-Clasica-1.3.0.dmg` |
+| Chip Apple (M1 o posterior) con macOS 14 (Sonoma) o posterior | `Biblia-1.3.1.dmg` |
+| Procesador Intel, con macOS 10.13 o posterior | `Biblia-Clasica-1.3.1.dmg` |
+| macOS 10.13 a 13, con cualquier procesador | `Biblia-Clasica-1.3.1.dmg` |
 
 **Biblia** solo funciona en Mac con chip Apple. **Biblia Clásica** funciona en Intel y en chip Apple.
 
@@ -124,8 +124,8 @@ Todos los textos bíblicos incluidos son de dominio público (fuentes y detalle 
 
 **下载哪个文件**（[下载页面](https://github.com/YAGOHEHE/bible-app/releases/latest)）：
 
-- Apple 芯片（M1 及以后）且 macOS 14 或更高：`Biblia-1.3.0.dmg`
-- Intel 芯片的 Mac，或 macOS 10.13–13：`Biblia-Clasica-1.3.0.dmg`
+- Apple 芯片（M1 及以后）且 macOS 14 或更高：`Biblia-1.3.1.dmg`
+- Intel 芯片的 Mac，或 macOS 10.13–13：`Biblia-Clasica-1.3.1.dmg`
 
 **第一次打开**：把应用拖到「应用程序」。应用未经 Apple 公证，第一次会被拦截。
 

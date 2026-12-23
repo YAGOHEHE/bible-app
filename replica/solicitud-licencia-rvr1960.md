@@ -91,7 +91,7 @@ free download. **No published version contains the RVR1960 text**, and none will
 **Product**
 - Name: «Biblia» (a variant, «Biblia Clásica», runs on older Macs)
 - Platform: native macOS desktop application (macOS 10.13 and later).
-- Published version: 1.3.0, 23 December 2026, https://github.com/YAGOHEHE/bible-app/releases
+- Published version: 1.3.1, 23 December 2026, https://github.com/YAGOHEHE/bible-app/releases
 - Source code: public in the same repository under the MIT License. That license covers only our code. The RVR1960 text
   would **not** be placed in the public repository, and we would state clearly that it is not covered by the MIT License.
 - Description: a reading and study app with chapter reading, side-by-side comparison of several translations
