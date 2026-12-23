@@ -104,6 +104,8 @@ Más detalle técnico: [widgets y Claude](replica/widgets-y-claude.md). Biblia C
 
 ## Licencias y atribuciones
 
+El código de este proyecto está bajo la [licencia MIT](LICENSE). Lo demás conserva su propia licencia, que se indica aquí: textos bíblicos, léxico, referencias cruzadas, tipografía y software de terceros. El formulario de `replica/abs-form` es de American Bible Society.
+
 Todos los textos bíblicos incluidos son de dominio público (fuentes y detalle en [`data/SOURCES.md`](data/SOURCES.md)): CUV, CUVT, RV1909, BLM, KJV 1769, ASV 1901, BSB y WEB, obtenidos de eBible.org mediante la API HelloAO.
 
 - KJV con números Strong: eBible.org / Crosswire Bible Society. En el Reino Unido hay una restricción sobre la impresión en papel de la KJV (letters patent); no afecta al uso digital.
@@ -112,8 +114,6 @@ Todos los textos bíblicos incluidos son de dominio público (fuentes y detalle 
 - Estructura de párrafos y poesía de la RV1909: adaptada de la Berean Standard Bible (dominio público).
 - Tipografía Literata: SIL Open Font License 1.1, © 2017 The Literata Project Authors ([texto de la licencia](App/Resources/Fonts/OFL.txt)).
 - Software: GRDB.swift (MIT) y SQLite 3.54 (dominio público, incluido en la app clásica).
-
-El repositorio todavía no tiene un archivo de licencia para el código.
 
 ## 简体中文
 
