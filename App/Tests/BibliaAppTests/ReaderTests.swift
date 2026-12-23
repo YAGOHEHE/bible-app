@@ -139,6 +139,15 @@ private func chapter(_ tr: String, _ book: Int, _ ch: Int) throws -> [DisplayVer
         #expect(ChapterBuilder.blockID(for: 1, in: b) == 0)
     }
 
+    @MainActor @Test(.enabled(if: hasDB)) func chapterStartKeepsItsHeaderVisible() throws {
+        for (tr, ch) in [("CUV", 1), ("CUV", 3), ("RV1909", 3)] {   // con y sin título de sección al principio
+            let items = try chapter(tr, 43, ch)
+            let blocks = ChapterBuilder.blocks(items: items, layout: [], mode: .perVerse, showHeadings: true)
+            #expect(ChapterScroll.scrollTarget(for: 1, firstVerse: 1, in: blocks) == -1)
+            #expect(ChapterScroll.scrollTarget(for: 16, firstVerse: 1, in: blocks) == ChapterBuilder.blockID(for: 16, in: blocks))
+        }
+    }
+
     @Test func blankLinesBetweenStanzas() {
         let items = [dv(1), dv(2), dv(3)]
         let layout = [lp(1, "q", 1), lp(2, "q", 2), lp(3, "b", 2, ""), lp(4, "q", 3)]

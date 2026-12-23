@@ -48,7 +48,7 @@ struct ToastView: View {
     }
 }
 
-private struct ChapterScroll: View {
+struct ChapterScroll: View {
     @Environment(AppState.self) private var state
     @Environment(AppSettings.self) private var settings
     @Environment(\.theme) private var theme
@@ -117,12 +117,15 @@ private struct ChapterScroll: View {
         }
     }
 
+    /// Bloque que queda arriba. Al principio del capítulo es su cabecera (-1), también si empieza con un título de sección.
+    static func scrollTarget(for verse: Int, firstVerse: Int, in blocks: [BookBlock]) -> Int {
+        verse <= firstVerse ? -1 : ChapterBuilder.blockID(for: verse, in: blocks) ?? -1
+    }
+
     private func scroll(_ proxy: ScrollViewProxy, to verse: Int) {
         tracking = false
         DispatchQueue.main.async {
-            let current = makeBlocks()
-            var id = ChapterBuilder.blockID(for: verse, in: current) ?? -1
-            if id == (current.first { $0.kind != .heading }?.id ?? 0) && verse <= (state.items.first?.number ?? 1) { id = -1 }
+            let id = Self.scrollTarget(for: verse, firstVerse: state.items.first?.number ?? 1, in: makeBlocks())
             proxy.scrollTo(id, anchor: .top)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { proxy.scrollTo(id, anchor: .top) }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { tracking = true }
