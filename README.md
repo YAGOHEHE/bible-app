@@ -68,6 +68,8 @@ Es opcional y viene **apagado**. Solo está en Biblia. Sirve para hacer pregunta
 - Actívalo en **Ajustes → Claude** y pega la clave. Se guarda en el Llavero de tu Mac.
 - El asistente se abre con ⌘J.
 - A Anthropic se envía lo que escribes, los mensajes anteriores de esa conversación y la referencia abierta (libro, capítulo y versión). Al crear un plan, tu descripción. La app no envía el texto bíblico.
+- Explica la Biblia con un enfoque **histórico-gramático-literal**: qué quiso decir el autor a sus primeros lectores, según el contexto, la gramática y el género, y después cómo se aplica. En los temas debatidos nombra las perspectivas (por ejemplo, premilenialismo, amilenialismo y posmilenialismo) con la razón bíblica de cada una, y dice cuál encaja mejor con ese enfoque: entiende en sentido literal las promesas a Israel y los mil años de Apocalipsis. En el bautismo, la elección, los dones, el momento del arrebatamiento y el gobierno de la iglesia las expone sin elegir.
+- Las citas de sus respuestas, como «Romanos 5:8», se pulsan para abrir el pasaje.
 - Las respuestas pueden tener errores. Compruébalas con el texto.
 
 Todo lo demás funciona sin conexión. No hay cuentas ni anuncios.

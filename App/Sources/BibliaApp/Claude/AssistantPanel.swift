@@ -173,23 +173,11 @@ struct AssistantConversation: View {
                         .fill(theme.palette.selection))
             }
         } else {
-            Text(answer(turn))
-                .font(theme.uiFont(size: 13)).lineSpacing(4)
-                .foregroundStyle(theme.palette.textPrimary)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
+            AnswerText(text: ChatLogic.markdown(turn.text, chapterCounts: state.chapterCounts),
+                       color: theme.palette.textPrimary, linkColor: theme.palette.accent,
+                       cursorColor: theme.palette.brassFill, isStreaming: turn.isStreaming) { state.navigate(to: $0) }
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-
-    private func answer(_ turn: ChatModel.Turn) -> AttributedString {
-        var text = ChatLogic.markdown(turn.text)
-        if turn.isStreaming {
-            var cursor = AttributedString("▍")
-            cursor.foregroundColor = theme.palette.brassFill
-            text += cursor
-        }
-        return text
     }
 
     // MARK: error y entrada

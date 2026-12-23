@@ -124,6 +124,20 @@ private func fake(_ deltas: [String], failing: Bool = false, hanging: Bool = fal
     }
 }
 
+@Suite struct InterpretationGuideTests {
+    @Test func elPasajeAbiertoVaDetrasDelMetodo() {
+        let method = InterpretationGuide.chat(openPassage: nil)
+        #expect(method.contains("histórico-gramático-literal"))
+        #expect(!method.contains("El lector tiene abierto"))
+        #expect(InterpretationGuide.chat(openPassage: "Juan capítulo 3 (versión KJV)")
+                == method + "\n\nEl lector tiene abierto ahora: Juan capítulo 3 (versión KJV).")
+    }
+
+    @Test func lasNotasDelPlanSiguenElMetodo() {
+        #expect(PlanGenerator.system(bookNamesHint: "").contains(InterpretationGuide.planNote))
+    }
+}
+
 @Suite struct ChatLogicTests {
 
     @Test func sugerenciasDelCapituloAbierto() {
@@ -144,6 +158,13 @@ private func fake(_ deltas: [String], failing: Bool = false, hanging: Bool = fal
         #expect(String(a.characters) == "Uno fuerte y enlace\n\nDos")
         #expect(a.runs.allSatisfy { $0.link == nil })
     }
+
+    @Test func soloSeEnlazanLasCitas() {
+        let counts = ReferenceParser.books.map { _ in 28 }
+        let a = ChatLogic.markdown("Lee **Romanos 5:8**, 10 y [Juan 3:16](https://example.org)", chapterCounts: counts)
+        let links = a.runs.compactMap { run in run.link.map { "\(String(a[run.range].characters)) \($0)" } }
+        #expect(links == ["Romanos 5:8 passage://45/5/8/8", "10 passage://45/5/10/10", "Juan 3:16 passage://43/3/16/16"])
+    }
 }
 
 @Suite @MainActor struct ChatModelTests {
@@ -156,6 +177,13 @@ private func fake(_ deltas: [String], failing: Bool = false, hanging: Bool = fal
 
     private func model(_ next: @escaping () -> ChatModel.Transport) -> ChatModel {
         ChatModel(state: nil, isReady: { true }, makeTransport: { next() })
+    }
+
+    @Test func laPreguntaLlevaElMetodoDeInterpretacion() async {
+        var system = ""
+        let m = ChatModel(state: nil, isReady: { true }, makeTransport: { { system = $0; return fake(["ok"])($0, $1) } })
+        await m.send("pregunta")?.value
+        #expect(system == InterpretationGuide.chat(openPassage: nil))
     }
 
     @Test func reintentarNoDuplicaLaPregunta() async {

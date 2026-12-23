@@ -19,6 +19,9 @@ final class ChatModel {
     /// Sirve para las dos conexiones (clave API y Claude Code).
     static let notConfigured = "Claude no está configurado. Revisa Ajustes → Claude."
 
+    /// Tope por respuesta, contando lo que el modelo piensa antes de escribir: con 2048 algunas se cortaban.
+    nonisolated private static let maxTokens = 8000
+
     var turns: [Turn] = []
     var input: String = ""
     private(set) var isSending: Bool = false
@@ -46,7 +49,7 @@ final class ChatModel {
             AsyncThrowingStream { continuation in
                 let task = Task {
                     do {
-                        try await client.stream(system: system, messages: messages, maxTokens: 2048) {
+                        try await client.stream(system: system, messages: messages, maxTokens: maxTokens) {
                             continuation.yield($0)
                         }
                         continuation.finish()
@@ -70,21 +73,11 @@ final class ChatModel {
         turns.removeAll(); error = nil
     }
 
-    /// Contexto del pasaje actual, para que «explícame este capítulo» funcione sin que el usuario lo escriba.
+    /// Instrucciones con el pasaje abierto, para que «explícame este capítulo» funcione sin que el usuario lo escriba.
     private func systemPrompt() -> String {
-        var ctx = ""
-        if let s = state, s.load == .ready {
-            let book = s.bookNames.first(where: { $0.book == s.book })?.name ?? "libro \(s.book)"
-            ctx = "\n\nEl lector tiene abierto ahora: \(book) capítulo \(s.chapter) (versión \(s.translationId))."
-        }
-        return """
-        Eres un asistente de estudio bíblico integrado en la app de lectura «Biblia». Ayudas a entender \
-        la Escritura: contexto histórico y literario, significado de palabras, hilos temáticos, y \
-        aplicación práctica. Respondes en el idioma del usuario (por defecto español), de forma clara y breve. \
-        Cuando menciones un versículo, incluye su referencia (p. ej. «Juan 3:16»). Eres respetuoso con las \
-        distintas tradiciones cristianas y, cuando un punto sea debatido entre ellas, lo señalas en vez de \
-        imponer una sola postura. No inventes versículos ni citas: si no estás seguro, dilo.\(ctx)
-        """
+        guard let s = state, s.load == .ready else { return InterpretationGuide.chat(openPassage: nil) }
+        let book = s.bookNames.first(where: { $0.book == s.book })?.name ?? "libro \(s.book)"
+        return InterpretationGuide.chat(openPassage: "\(book) capítulo \(s.chapter) (versión \(s.translationId))")
     }
 
     /// Envía `question` (una sugerencia) o, si es `nil`, lo escrito en el campo.
@@ -179,11 +172,15 @@ enum ChatLogic {
     }
 
     /// Markdown en línea (negrita, cursiva…) conservando saltos y párrafos; si no se entiende, el texto tal cual.
-    /// Los enlaces quedan como texto: la respuesta no debe poder abrir direcciones.
-    static func markdown(_ text: String) -> AttributedString {
+    /// Los enlaces quedan como texto: la respuesta no debe poder abrir direcciones. Solo se enlazan las citas bíblicas
+    /// que reconoce la app (`PassageLink`), siempre que se den los capítulos de cada libro.
+    static func markdown(_ text: String, chapterCounts: [Int] = []) -> AttributedString {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         guard var out = try? AttributedString(markdown: headingsAsBold(text), options: options) else { return AttributedString(text) }
         for range in out.runs.filter({ $0.link != nil }).map(\.range) { out[range].link = nil }
+        for match in ReferenceFinder.find(in: String(out.characters), chapterCounts: chapterCounts) {
+            if let range = Range(match.range, in: out) { out[range].link = PassageLink.url(match.ref) }
+        }
         return out
     }
 }

@@ -77,6 +77,12 @@ usuario escribe en el chat o genera un plan.
   solo la **referencia** del capítulo abierto (no su texto), así que «explícame este capítulo» funciona, y sugiere
   preguntas sobre él. Es un apartado de la barra lateral (`AssistantPanel.swift`; menú **Estudio → Asistente de
   estudio**, ⌘J) y también se abre en su ventana (⌥⌘J).
+- **Enfoque de interpretación** (`Claude/InterpretationGuide.swift`): las instrucciones del chat, con el método
+  histórico-gramático-literal, sus fuentes y qué se sigue donde esas fuentes no coinciden. Para cambiar el enfoque
+  basta con editar ese archivo.
+- **Citas pulsables:** `ReferenceFinder` (BibliaCore) localiza las citas con libro en la respuesta y las que las
+  continúan («Juan 3:16, 18; 4:24»), y `AnswerText` las enlaza (`passage://libro/capítulo/versículo`). Los enlaces que
+  escriba el modelo se quitan: ninguno sale de la app.
 - **Creador de planes** (`Claude/PlanGenerator.swift` + `PlansView.swift`): el usuario describe lo que quiere
   («Los Evangelios en 30 días», «un plan sobre la esperanza, 2 semanas») y Claude devuelve un plan estructurado
   (JSON: título, subtítulo, días con referencia y nota) que se guarda en `user.sqlite` (tablas `reading_plans` /

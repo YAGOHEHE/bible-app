@@ -25,7 +25,8 @@ enum PlanGenerator {
         - "reference": la lectura de ese día como etiqueta legible en español usando nombres de libro en \
           español (p. ej. "Mateo 5–7", "Salmos 1; Proverbios 1", "Juan 1:1-18"). Reparte el material de forma \
           equilibrada; no dejes días vacíos.
-        - "note": una frase breve (máx. 120 caracteres) con el enfoque o una pregunta para meditar ese día.
+        - "note": una frase breve (máx. 120 caracteres) con el enfoque o una pregunta para meditar ese día. \
+          \(InterpretationGuide.planNote)
         - Usa solo los 66 libros del canon protestante. No inventes capítulos que no existen.
         - Responde en español salvo que el usuario pida otro idioma.
         """
