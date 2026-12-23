@@ -36,6 +36,7 @@ struct RootView: View {
                 .navigationSplitViewColumnWidth(min: 220, ideal: 300, max: 460)
             } detail: {
                 Group { if state.parallelOn { ParallelView() } else { ReaderView() } }
+                    .chapterSwipe()
                     .inspector(isPresented: Binding(get: { state.showInspector }, set: { state.showInspector = $0 })) {
                         InspectorView().inspectorColumnWidth(min: 260, ideal: 320, max: 440)
                     }

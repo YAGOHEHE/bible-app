@@ -33,6 +33,9 @@ Menú  (manzana, arriba a la izquierda) -> **Acerca de este Mac**. Verás «macO
 **Modo Strong** (KJV) — la palabra pulsada queda marcada y el panel derecho muestra el original:
 ![Modo Strong](screens/v12-clasica-strong-x86.png)
 
+## Cambiar de capítulo
+Desliza con dos dedos en el trackpad: a la izquierda, el capítulo siguiente; a la derecha, el anterior. También con las flechas ← y →.
+
 ## Actualizar
 Cierra Biblia Clásica, descarga el DMG nuevo y arrastra la app a Aplicaciones, reemplazando la anterior. Tus datos se conservan. Puede que haya que repetir la primera apertura.
 

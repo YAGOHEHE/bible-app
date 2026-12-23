@@ -36,6 +36,7 @@ Más detalle: [instalar Biblia](replica/INSTALAR.md) · [instalar Biblia Clásic
 En las dos apps:
 
 - **Leer** por libro y capítulo, con párrafos, poesía y títulos. Temas claro, sepia y oscuro. Tamaño de letra ajustable.
+- **Cambiar de capítulo** deslizando con dos dedos en el trackpad: a la izquierda, el siguiente; a la derecha, el anterior. También con las flechas ← y →.
 - **Versiones:** 和合本 (CUV) y 和合本繁體 (CUVT), Reina-Valera 1909 (RV1909), Biblia Libre (BLM), King James (KJV), American Standard (ASV), Berean Standard Bible (BSB) y World English Bible (WEB). La RVR1960 no está incluida.
 - **Comparar** versiones: hasta tres en columnas, o una principal con otras debajo de cada versículo.
 - **Buscar** en todo el texto (⌘F) e **ir a una referencia** (⌘L), por ejemplo `Juan 3:16` o `约3:16`.

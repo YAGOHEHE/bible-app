@@ -150,6 +150,13 @@ final class ColumnsHeaderView: NSView {
     }
 }
 
+/// NSScrollView sigue cada gesto en un bucle propio desde el primer evento, y `ChapterSwipeMonitor` no vería el resto.
+/// Con el desplazamiento «responsive» desactivado, los eventos pasan uno a uno por la app.
+private final class ReaderScrollView: NSScrollView {
+    override class var isCompatibleWithResponsiveScrolling: Bool { false }
+    override func scrollWheel(with event: NSEvent) { super.scrollWheel(with: event) }
+}
+
 /// S01: lector. NSTextView dentro de un NSScrollView con el capítulo como NSAttributedString.
 final class ReaderViewController: NSViewController, NSTextViewDelegate {
     let model: ReaderModel
@@ -160,7 +167,7 @@ final class ReaderViewController: NSViewController, NSTextViewDelegate {
     private var structSig = ""
     private var primaryEnds: [Int: Int] = [:]
     private var columnEnds: [[Int: Int]] = []
-    private let scrollView = NSScrollView()
+    private let scrollView = ReaderScrollView()
     private let textView = ReaderTextView()
     private let messageLabel = NSTextField(labelWithString: "")
     private var built: BuiltChapter?
@@ -169,8 +176,9 @@ final class ReaderViewController: NSViewController, NSTextViewDelegate {
     private var lastWidth: CGFloat = 0
     private var messageTimer: Timer?
     private var flashTimer: Timer?
+    private var swipeMonitor: ChapterSwipeMonitor?
     // vista paralela
-    private let colScroll = NSScrollView()
+    private let colScroll = ReaderScrollView()
     private let colDoc = ColumnsDocumentView()
     private let colHeader = ColumnsHeaderView()
     private var colViews: [ReaderTextView] = []
@@ -249,6 +257,10 @@ final class ReaderViewController: NSViewController, NSTextViewDelegate {
         bar.onClose = { [weak self] in self?.annotations.closeBar() }
         root.addSubview(bar)
         view = root
+        // Deslizar con dos dedos: hacia la izquierda, capítulo siguiente; hacia la derecha, el anterior.
+        swipeMonitor = ChapterSwipeMonitor(view: root) { [weak self] direction in
+            if direction == .next { self?.model.goNext() } else { self?.model.goPrev() }
+        }
 
         let nc = NotificationCenter.default
         nc.addObserver(self, selector: #selector(chapterChanged(_:)), name: .classicChapterChanged, object: model)

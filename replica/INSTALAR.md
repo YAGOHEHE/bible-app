@@ -35,6 +35,7 @@ Los widgets **no vienen en la versión para descargar**. Hay que compilarlos con
 
 ## Lo básico
 
+- **Cambiar de capítulo:** desliza con dos dedos en el trackpad (a la izquierda, el siguiente; a la derecha, el anterior) o usa las flechas ← y →.
 - **Ir a un pasaje:** ⌘L. **Buscar:** ⌘F.
 - **Anotar:** pulsa un versículo y aparecen las opciones (copiar, nota, marcador, referencias, comparar y cinco colores). Atajos: ⌥⌘C copiar con referencia, ⌥⌘H resaltar, ⌥⌘N anotar, ⌘D marcador.
 - **Quitar la selección:** ⇧⌘A.
